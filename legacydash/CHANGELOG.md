@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+- Docker-Build für die Alpine-basierte Home Assistant Supervisor Base-Image (`ghcr.io/home-assistant/base:latest`) korrigiert (`apk add` statt `apt-get`, inkl. Symlink für `/usr/bin/chromium`).
+- `puppeteer-core` v26 Option auf `headless: true` aktualisiert.
+
 ## 1.0.0
 - Erste Version von **LegacyDash** als Home Assistant App/Add-on und Docker-Compose-Anwendung.
 - **Hybrid-Modus**:

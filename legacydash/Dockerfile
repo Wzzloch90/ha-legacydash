@@ -1,15 +1,19 @@
-ARG BUILD_FROM=node:22-bookworm-slim
+ARG BUILD_FROM=ghcr.io/home-assistant/base:latest
 FROM ${BUILD_FROM}
 
-RUN apt-get update \
-    && apt-get install -y --no-install-recommends \
-        chromium \
-        fonts-dejavu-core \
-        fonts-liberation \
-        fonts-noto-color-emoji \
-        ca-certificates \
-        dumb-init \
-    && rm -rf /var/lib/apt/lists/*
+RUN apk add --no-cache \
+      nodejs \
+      npm \
+      chromium \
+      nss \
+      freetype \
+      harfbuzz \
+      ca-certificates \
+      ttf-freefont \
+      bash \
+      dumb-init \
+    && (apk add --no-cache font-noto-emoji ttf-dejavu || true) \
+    && if [ ! -e /usr/bin/chromium ] && [ -e /usr/bin/chromium-browser ]; then ln -s /usr/bin/chromium-browser /usr/bin/chromium; fi
 
 ENV CHROMIUM_PATH=/usr/bin/chromium \
     PUPPETEER_SKIP_DOWNLOAD=true \
@@ -18,7 +22,7 @@ ENV CHROMIUM_PATH=/usr/bin/chromium \
 WORKDIR /app
 
 COPY app/package*.json ./
-RUN npm install --omit=dev && npm cache clean --force
+RUN npm ci --omit=dev && npm cache clean --force
 
 COPY app/ ./
 COPY run.sh /run.sh

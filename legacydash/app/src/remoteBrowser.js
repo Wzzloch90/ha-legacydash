@@ -98,7 +98,7 @@ class RemoteBrowserManager {
 
     const executablePath = detectChromiumPath(this.config.chromiumPath);
     const launchOpts = {
-      headless: 'new',
+      headless: true,
       executablePath,
       userDataDir: profileDir,
       acceptInsecureCerts: Boolean(this.config.ignoreTlsErrors),
