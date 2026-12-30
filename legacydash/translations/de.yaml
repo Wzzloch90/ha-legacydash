@@ -1,52 +1,52 @@
 configuration:
   ha_url:
     name: Home Assistant URL
-    description: "Interne Basis-URL deiner Home Assistant Instanz (im Add-on standardmäßig http://homeassistant:8123)."
+    description: "Interne Basis-URL der Home-Assistant-Instanz (Standard: http://homeassistant:8123)."
   ha_token:
-    name: Langlebiges Zugriffstoken (Optional)
-    description: "Empfohlen für automatisches Login im 1:1 Remote-Browser-Modus und außerhalb von Supervisor-Auth. Erstellbar unter Profil -> Sicherheit -> Langlebige Zugriffstoken."
+    name: Langlebiges Zugriffstoken (optional)
+    description: "Optionales Token für automatisches Login im Remote-Browser-Modus und bei eigenständigem Docker-Betrieb. Im Add-on-Legacy-Modus wird standardmäßig SUPERVISOR_TOKEN verwendet."
   default_mode:
     name: Standardmodus
-    description: "legacy = ultraleichtes ES5-Dashboard direkt über die Home Assistant API (Standard, sehr wenig RAM). remote = 1:1 Original-Dashboards via Headless Chromium (erfordert enable_remote_browser: true)."
+    description: "Initialer Rendering-Modus: 'legacy' (strict ES5 API-Client, geringer RAM-Bedarf) oder 'remote' (Headless Chromium, erfordert enable_remote_browser)."
   default_dashboard:
     name: Standard-Dashboard-Pfad
-    description: "Relativer Pfad, der beim Start geöffnet wird (z. B. /home oder /lovelace/0)."
+    description: "Relativer Pfad beim Start (z. B. /home oder /lovelace/0)."
   respect_user_visibility:
-    name: Benutzer-Sichtbarkeit wie in Home Assistant übernehmen
-    description: "Standardmäßig aktiv: Jeder eingeloggte Benutzer sieht genau die Dashboards, Ansichten, Sektionen und Karten wie in der normalen Home Assistant Oberfläche. In Ingress erfolgt die Erkennung automatisch; über Port 8099 erscheint ein einfaches ES5-Login."
+    name: Benutzer-Sichtbarkeit übernehmen
+    description: "Filtert Dashboards, Ansichten, Sektionen und Karten entsprechend dem angemeldeten Home-Assistant-Benutzer. Automatisch über Ingress oder per ES5-Login auf Port 8099."
   enable_remote_browser:
-    name: 1:1 Remote-Browser aktivieren (Chromium)
-    description: "Standardmäßig AUS, um RAM zu sparen (~30 MB statt ~300+ MB). Nur aktivieren, wenn du 1:1 Original-Dashboards inkl. Custom Cards streamen möchtest."
+    name: Remote-Browser aktivieren (Chromium)
+    description: "Aktiviert 1:1-Dashboard-Rendering über Headless Chromium. Standardmäßig deaktiviert zur Reduzierung des Speicherbedarfs."
   remote_fps:
     name: Remote-Bildrate (FPS)
-    description: "Ziel-Framerate im Leerlauf für den 1:1 Remote-Browser-Modus (1 bis 10). Nach Touch-Eingaben wird kurzzeitig schneller aktualisiert."
+    description: "Ziel-Bildrate im Leerlauf (1–10) für den Remote-Browser-Stream. Nach Eingaben wird kurzzeitig häufiger aktualisiert."
   remote_quality:
     name: JPEG-Qualität
-    description: "Bildqualität für gestreamte Frames im Remote-Modus (30 bis 95)."
+    description: "JPEG-Komprimierungsqualität (30–95) für gestreamte Frames im Remote-Modus."
   remote_scale:
     name: Skalierungsfaktor
-    description: "Device-Pixel-Skalierung im Remote-Browser (0.5 bis 2.0). Niedrigere Werte sparen RAM/Bandbreite auf älteren Tablets."
+    description: "Device-Pixel-Skalierungsfaktor (0.5–2.0) für den Remote-Browser-Viewport."
   remote_idle_timeout_minutes:
     name: Idle-Timeout (Minuten)
-    description: "Schließt inaktive Remote-Browser-Sitzungen nach dieser Zeit, um RAM freizugeben (0 = nie schließen)."
+    description: "Beendet inaktive Remote-Browser-Sitzungen nach dieser Zeit (0 deaktiviert das Timeout)."
   remote_max_sessions:
     name: Maximale Remote-Sitzungen
-    description: "Maximale Anzahl gleichzeitiger Chromium-Tabs (älteste inaktive Sitzung wird bei Bedarf beendet)."
+    description: "Maximale Anzahl gleichzeitiger Chromium-Sitzungen (1–6); älteste Sitzungen werden per LRU geschlossen."
   remote_hide_sidebar:
-    name: Seitenleiste ausblenden (Kiosk)
-    description: "Blendet im Remote-Modus standardmäßig die Home Assistant Seitenleiste und Kopfzeile aus."
+    name: Seitenleiste ausblenden (Kiosk-Modus)
+    description: "Blendet Seitenleiste und Kopfzeile von Home Assistant im Remote-Modus standardmäßig aus."
   remote_block_admin_paths:
     name: Admin-Pfade im Remote-Modus sperren
-    description: "Blockiert Navigationen zu /config, /developer-tools, /hassio, /profile und /onboarding im Remote-Browser-Modus (dringend empfohlen)."
+    description: "Blockiert Navigationen zu /config, /developer-tools, /hassio, /profile, /onboarding und /_my_redirect im Remote-Browser-Modus."
   kiosk_pin:
-    name: Kiosk-PIN (Optional)
-    description: "Schützt den direkten Port-8099-Zugriff mit einer PIN. Leer lassen, um im lokalen Netzwerk direkt ohne PIN zu öffnen."
+    name: Kiosk-PIN (optional)
+    description: "Schützt den direkten Zugriff über Port 8099 mit einer PIN. Leer lassen für ungeschützten LAN-Zugriff."
   legacy_refresh_seconds:
-    name: Legacy-Aktualisierungsintervall (Sekunden)
-    description: "Wie oft das ultraleichte ES5-Dashboard neue Zustände von Home Assistant abruft (2 bis 60 Sekunden)."
+    name: Aktualisierungsintervall im Legacy-Modus (Sekunden)
+    description: "Abrufintervall für Zustandsdaten (2–60 Sekunden) im ES5-Legacy-Dashboard."
   ignore_tls_errors:
     name: TLS-Zertifikatsfehler ignorieren
-    description: "Erlaubt selbstsignierte Zertifikate für die interne Verbindung zwischen LegacyDash und Home Assistant."
+    description: "Akzeptiert selbstsignierte TLS-Zertifikate für interne Verbindungen zu Home Assistant."
   dashboards:
-    name: Eigene Dashboard-Shortcuts
-    description: "Optionale Liste fester Dashboards (name, path, optional mode). Bleibt sie leer, werden alle Dashboards automatisch erkannt."
+    name: Benutzerdefinierte Dashboard-Shortcuts
+    description: "Optionale statische Dashboard-Liste (name, path, optional mode). Bei leerer Liste erfolgt automatische Erkennung."

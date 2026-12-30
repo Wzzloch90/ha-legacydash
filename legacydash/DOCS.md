@@ -1,41 +1,51 @@
-# LegacyDash — Wallboard für alte Tablets
+# LegacyDash Documentation
 
-LegacyDash bringt moderne Home Assistant Dashboards zurück auf ältere iPads (iOS 9–12 / Safari) und ältere Android-Tablets (Android 4.4–7 / altes Chrome oder WebView), die bei Home Assistant sonst an der Meldung **"This Browser is no longer supported"** hängen bleiben.
+LegacyDash provides a hybrid rendering backend and strict-ES5 web interface for older tablets (iOS 9–12 Safari, Android 4.4–7 Chrome / WebView) that are no longer supported by the standard Home Assistant frontend.
 
-## Zwei Modi in einer App
+## Rendering Modes
 
-1. **Ultraleichtes Legacy-Dashboard (`legacy`, Standard)** — Eine komplett in **strict ES5** und klassischem CSS gebaute Weboberfläche (ohne ES6, ohne CSS Grid/Variablen, ohne externe CDNs). Sie kommuniziert direkt über die Home Assistant API (im Add-on automatisch über den Supervisor, auch ohne manuelles Token) und benötigt nur ~30 MB RAM.
-2. **1:1 Remote-Browser (`remote`, optional / standardmäßig deaktiviert)** — Ein Headless-Chromium auf dem Home Assistant Server rendert deine **echten Dashboards** inklusive aller HACS- und Custom-Cards und streamt JPEG-Frames an das Tablet. Um RAM zu sparen, ist dieser Modus standardmäßig aus und wird erst mit `enable_remote_browser: true` freigeschaltet.
+1. **`legacy` (default):** Lightweight ES5 dashboard communicating directly with the Home Assistant REST and WebSocket APIs. Material Design Icons (`mdi:*`) are resolved server-side via `@mdi/js` and served as inline SVGs. Uses ~30 MB RAM with Chromium disabled.
+2. **`remote` (opt-in):** Headless Chromium renders native Home Assistant dashboards (including custom/HACS cards) and streams adaptive JPEG frames with touch, long-press, scroll, drag, and keyboard forwarding. Requires `enable_remote_browser: true`.
 
-## Konfiguration
+## Configuration Reference
 
-- **`ha_url`**: Interne URL deiner Instanz (im HA-Add-on standardmäßig `http://homeassistant:8123`).
-- **`ha_token`**: Optionales Langlebiges Zugriffstoken (Home Assistant Profil -> Sicherheit -> Langlebige Zugriffstoken). Im Legacy-Modus als HA-Add-on geht es automatisch über das Supervisor-Token; im Remote-Modus sorgt `ha_token` für Auto-Login im Headless-Browser.
-- **`respect_user_visibility`**: Standardmäßig `true`. Jeder eingeloggte Benutzer sieht genau die Dashboards, Views, Sektionen und Karten, die für ihn in der normalen Home-Assistant-Ansicht/App sichtbar sind. In Ingress wird der Benutzer automatisch erkannt; auf Port `8099` erfolgt einmalig ein einfaches ES5-Login mit deinem Home-Assistant-Konto (Sitzung wird verschlüsselt serverseitig gespeichert).
-- **`enable_remote_browser`**: Standardmäßig `false` (spart ~300+ MB RAM, `puppeteer-core` wird nicht geladen). Auf `true` setzen, um den 1:1 Remote-Modus zu nutzen.
-- **`default_mode`**: `legacy` (Standard) oder `remote` (wirkt nur bei `enable_remote_browser: true`).
-- **`default_dashboard`**: Z. B. `/home` oder `/my-dashboard`.
-- **`remote_max_sessions` / `remote_idle_timeout_minutes`**: Begrenzt den RAM-Verbrauch (Chromium startet erst bei Bedarf und beendet sich automatisch, wenn keine Remote-Sitzung mehr aktiv ist).
-- **`remote_block_admin_paths`**: Blockiert im Remote-Modus standardmäßig Admin-Pfade wie `/config`, `/developer-tools`, `/hassio`, `/profile` und `/onboarding`.
-- **`kiosk_pin`**: Optionaler PIN-Schutz für direkten LAN-Zugriff über Port `8099`.
+| Option | Default | Description |
+| --- | --- | --- |
+| `ha_url` | `http://homeassistant:8123` | Internal base URL of the Home Assistant instance. |
+| `ha_token` | `""` | Optional long-lived access token. Required only for automatic login in `remote` mode or standalone Docker deployments; in add-on `legacy` mode, `SUPERVISOR_TOKEN` is used automatically. |
+| `default_mode` | `legacy` | Initial rendering mode (`legacy` or `remote`; `remote` applies only when `enable_remote_browser` is `true`). |
+| `default_dashboard` | `/home` | Relative dashboard path opened on startup. |
+| `respect_user_visibility` | `true` | Filters dashboards, views, sections, and cards according to the authenticated Home Assistant user. Automatic via Ingress; prompts for an ES5 Home Assistant login on port `8099`. |
+| `enable_remote_browser` | `false` | Enables headless Chromium and `/api/remote/*` endpoints. Disabled by default to minimize memory consumption. |
+| `remote_fps` | `2` | Target idle frame rate (`1`–`10`) in `remote` mode. Temporarily bursts faster after input. |
+| `remote_quality` | `78` | JPEG compression quality (`30`–`95`) for streamed frames. |
+| `remote_scale` | `1.0` | Device pixel scale factor (`0.5`–`2.0`) for headless Chromium. |
+| `remote_idle_timeout_minutes` | `15` | Closes idle remote browser sessions after the given timeout (`0` disables timeout). |
+| `remote_max_sessions` | `3` | Maximum concurrent Chromium sessions (`1`–`6`); oldest session is evicted via LRU. |
+| `remote_hide_sidebar` | `false` | Hides Home Assistant sidebar and header by default in `remote` mode. |
+| `remote_block_admin_paths` | `true` | Blocks navigation to `/config`, `/developer-tools`, `/hassio`, `/profile`, `/onboarding`, and `/_my_redirect` in `remote` mode. |
+| `kiosk_pin` | `""` | Optional PIN protecting direct port `8099` access (HMAC-signed cookie; bypassed only for trusted Supervisor Ingress requests). |
+| `legacy_refresh_seconds` | `5` | State polling interval (`2`–`60` seconds) in `legacy` mode. |
+| `ignore_tls_errors` | `true` | Accepts self-signed certificates for internal connections to Home Assistant. |
+| `dashboards` | `[]` | Optional static dashboard list (`name`, `path`, optional `mode`). Auto-discovered when empty. |
 
-## Auf dem Tablet öffnen
+## Tablet Access
 
-- Standard-URL: `http://homeassistant.local:8099/`
-- Direkt ein bestimmtes Dashboard im Remote-Modus:
-  `http://homeassistant.local:8099/?mode=remote&path=/my-dashboard`
-- Direkt im ultraleichten Legacy-Modus:
-  `http://homeassistant.local:8099/?mode=legacy`
-- Tipp: Auf dem iPad/Android über **„Zum Home-Bildschirm hinzufügen“** als Vollbild-Kiosk-App ablegen.
+- Default URL: `http://homeassistant.local:8099/`
+- Direct dashboard shortcut (`remote` mode only): `http://homeassistant.local:8099/?mode=remote&path=/lovelace/0`
+- Kiosk shortcut (`remote` mode only): `http://homeassistant.local:8099/?mode=remote&path=/home&kiosk=1`
 
-## Sicherheitshinweise
+Add the URL to the tablet's home screen to run it in full-screen standalone mode.
 
-- Erstelle für `ha_token` einen eigenen Home-Assistant-Benutzer **ohne Administratorrechte** (mit „Nur lokal anmelden“).
-- Setze in gemeinsam genutzten WLANs unbedingt `kiosk_pin`.
-- Gib Port `8099` niemals per Port-Forwarding ins Internet frei.
+## Security Recommendations
 
-## Hinweise & Fehlerbehebung
+- Assign a dedicated **non-administrator**, **local-only** Home Assistant account when configuring `ha_token`.
+- Enable `kiosk_pin` on shared or guest Wi-Fi networks.
+- Keep `respect_user_visibility` and `remote_block_admin_paths` enabled unless unrestricted access is explicitly required.
+- Do not forward port `8099` to the public internet.
 
-- **Anmeldebildschirm im Remote-Modus?** Trage ein gültiges `ha_token` in den Add-on-Optionen ein oder tippe einmalig über das Tastatur-Icon in der Mini-Toolbar deine Zugangsdaten ein (das Chromium-Profil wird dauerhaft unter `/data/chromium-profile` gespeichert).
-- **Slider im Remote-Modus bedienen:** Schalte in der Mini-Toolbar kurz von **Scroll** auf **Drag** um, damit horizontales/vertikales Ziehen direkt an den Slider übergeben wird.
-- **Home Assistant Ingress vs. Port 8099:** Alte Tablets scheitern oft an modernem HTTPS/TLS oder HA-Login-Sessions. Nutze für Wandtablets am besten den direkten HTTP-Port `8099` im lokalen Netzwerk.
+## Troubleshooting
+
+- **Login prompt in `remote` mode:** Configure `ha_token` in add-on options or authenticate once via the keyboard modal in the floating toolbar (profile data persists under `/data/chromium-profile`).
+- **Sliders in `remote` mode:** Toggle the toolbar gesture button from **Scroll** to **Drag** for horizontal or vertical slider manipulation.
+- **Ingress vs. direct port `8099`:** Older iOS/Android browsers often fail modern TLS negotiation or HA authentication scripts. Use plain HTTP on port `8099` on the local LAN for wall-mounted tablets.

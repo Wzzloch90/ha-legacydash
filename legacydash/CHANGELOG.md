@@ -1,39 +1,66 @@
 # Changelog
 
-## 1.2.0
-- **Benutzer-Sichtbarkeit wie in Home Assistant (`respect_user_visibility: true`, Standard):**
-  - Jeder eingeloggte Benutzer sieht genau die Dashboards, Views (`visible`), Sektionen und Karten (`visibility`-Bedingungen wie `user`, `state`, `numeric_state`, `and`, `or`, `not`), die auch in der normalen Home-Assistant-Ansicht/App sichtbar sind.
-  - Automatische Benutzererkennung über **HA Ingress** (`X-Remote-User-Id` ausschließlich von der vertrauenswürdigen Supervisor-IP).
-  - Einmaliges, **streng ES5-kompatibles Home-Assistant-Login** auf direktem Port `8099` mit **AES-256-GCM-verschlüsselter** serverseitiger Sitzungsspeicherung, Token-Auto-Refresh, Rate-Limit und Logout-Button.
-  - Im eingeschränkten Modus werden die zusätzlichen Auto-Tabs (`Räume`/`Kategorien`) ausgeblendet, sobald der Benutzer mindestens ein sichtbares Lovelace-Dashboard besitzt (entspricht exakt der normalen HA-Ansicht).
+All notable changes to this project are documented in this file.
+The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
-## 1.1.0
-- **Visuelles Overhaul (Home Assistant Tile-Design):**
-  - Echte **Home Assistant Material Design Icons (`mdi:*`)** werden serverseitig über `@mdi/js` als saubere Inline-SVGs an das Tablet geliefert (inkl. dynamischer Zustands-Icons für Lichter, Rollläden, Klima, Türen/Fenster, Wetter, Medien und Sensoren).
-  - Lovelace-**Sektionen**, **Überschriften**, benutzerdefinierte **Karten-Namen** und **View-/Area-Icons** werden übernommen.
-  - **Umbruchfähige Tab-Leiste** mit kurzen Tab-Titeln und Icons — kein abgeschnittener Text und keine graue Scrollbar mehr.
-  - **Einheitliche Kachelhöhen** und bündiges 4-/3-/2-Spalten-Raster (Wide-Cards belegen exakt 2 Spalten), Helligkeits-/Positionsbalken, Inline-Klima-Steuerung (`−`/`+`) und sauberes Kamera-Fallback bei Fehlern.
-  - **Filtert Diagnose-/Konfigurations-Entitäten** (`entity_category: diagnostic/config`) automatisch aus `Räume` und `Kategorien` heraus; lange JSON/Dict-Strings werden kompakt als `Konfiguriert` angezeigt.
-  - **Header-Aktionen** (`X aktiv`, Neu laden, Hell/Dunkel) und kein doppeltes Hamburger-Icon mehr in Home Assistant Ingress.
-  - Weiterhin **100 % strict ES5** und Legacy-CSS (kompatibel ab iOS 9 / Android 4.4, ohne CDNs).
+## [1.2.0] - 2026-12-30
 
-## 1.0.3
-- **Supervisor-REST-API-URL korrigiert:** Behebt `HTTP 403 on /api/states` im Add-on-Betrieb — `new URL('/api/states', 'http://supervisor/core/')` hatte bisher `/core/` verworfen. Alle REST-Aufrufe gehen jetzt korrekt an `http://supervisor/core/api/...`.
+### Added
+- `respect_user_visibility` option (default: `true`) to mirror Home Assistant per-user dashboard visibility.
+- Server-side visibility evaluation for dashboards (`require_admin`, `show_in_sidebar`), views (`visible`), and Lovelace `visibility` conditions (`user`, `state`, `numeric_state`, `and`, `or`, `not`).
+- Automatic user detection via trusted Supervisor Ingress headers (`X-Remote-User-Id`).
+- Strict-ES5 login and logout flow for direct port `8099` access backed by Home Assistant's `/auth/login_flow` API, with `AES-256-GCM` encrypted session persistence (`/data/sessions.enc`), automatic token refresh, and per-IP rate limiting.
+- Header user indicator pill and logout control for authenticated direct-port sessions.
+- Unit and integration tests covering per-user filtering, Ingress header spoofing rejection, and login/logout lifecycle.
 
-## 1.0.2
-- **RAM-Schonmodus als Standard:** Chromium und der 1:1 Remote-Browser-Modus sind standardmäßig deaktiviert (`enable_remote_browser: false`, `default_mode: "legacy"`). `puppeteer-core` wird erst bei aktivem Remote-Modus lazy geladen.
-- **Supervisor-WebSocket-URL korrigiert:** Im Add-on-Betrieb verbindet sich LegacyDash jetzt korrekt mit `ws://supervisor/core/websocket`, sodass Dashboards und Räume im Legacy-Modus automatisch ohne manuelles Token geladen werden.
-- **Sicherheit:** Alle `/api/remote/*`-Endpunkte liefern HTTP `403`, solange `enable_remote_browser` nicht explizit aktiviert ist.
+### Changed
+- When `respect_user_visibility` is enabled and at least one Lovelace tab is visible to the active user, supplemental auto-generated `Räume` and `Kategorien` tabs are omitted to match the standard Home Assistant UI.
 
-## 1.0.1
-- Docker-Build für die Alpine-basierte Home Assistant Supervisor Base-Image (`ghcr.io/home-assistant/base:latest`) korrigiert (`apk add` statt `apt-get`, inkl. Symlink für `/usr/bin/chromium`).
-- `puppeteer-core` v26 Option auf `headless: true` aktualisiert.
+## [1.1.0] - 2026-12-30
 
-## 1.0.0
-- Erste Version von **LegacyDash** als Home Assistant App/Add-on und Docker-Compose-Anwendung.
-- **Hybrid-Modus**:
-  - `remote`: 1:1 Original-Dashboards via Headless Chromium (`puppeteer-core`) mit adaptiver Bildrate, MD5-Frame-Deduplizierung, Doppelpuffer-Rendering, Long-Press, Scroll/Drag-Umschaltung, Tastatur-Modal und Kiosk-Seitenleisten-Toggle.
-  - `legacy`: Ultraleichtes ES5/CSS-Dashboard direkt über Home Assistant REST- & WebSocket-API mit automatischer Lovelace-, Raum- und Kategorie-Gruppierung sowie Steuerung für Lichter, Klima, Schalter, Rollläden, Medien, Szenen, Wetter, Kameras und Sensoren.
-- Streng **ES5-kompatibel** (getestet via `acorn`) für iOS 9–12 Safari und Android 4.4–7 WebView — ohne externe CDN-Abhängigkeiten.
-- Optionaler Kiosk-PIN-Schutz (mit automatischer Umgehung für Home Assistant Ingress).
-- Lazy-Loading & Auto-Shutdown von Chromium für sparsamen RAM-Verbrauch (optimiert für 4-GB-HAOS-VMs).
+### Added
+- Server-side Material Design Icon (`mdi:*`) resolution via `@mdi/js`, delivered as inline SVG paths with Home Assistant priority ordering (card override, entity attribute, entity registry, domain/device-class/state fallback).
+- Structured Lovelace card extraction preserving `sections`, `heading` titles, custom card `name`/`icon` overrides, and view/area icons.
+- Dynamic `entityIcons` and `icons` dictionaries on `/api/legacy/dashboards` and `/api/legacy/state`.
+- Header live active-entity summary pill, inline reload button, and theme toggle; graceful camera snapshot fallback UI.
+- Inline climate temperature adjustment controls (`-0.5°` / `+0.5°`) and slim brightness/position bars.
+
+### Changed
+- Redesigned legacy-safe CSS layout with wrapped view tabs (removing horizontal overflow scrollbars), aligned 4-/3-/2-column responsive tracks, uniform card heights, and HA Tile-style circular icon badges.
+- Filtered `entity_category: diagnostic` and `config` entities out of auto-generated `Räume` and `Kategorien` tabs; compacted raw JSON/dict sensor states.
+- Hidden redundant floating menu FAB when `enable_remote_browser` is `false`.
+- Shortened duplicate-free Lovelace tab labels.
+
+## [1.0.3] - 2026-12-30
+
+### Fixed
+- Fixed Supervisor REST API URL resolution in `HaClient._buildApiUrl()` where leading slashes dropped the `/core/` base path (`HTTP 403 on /api/states`).
+- Added regression tests for Supervisor proxy and standard Home Assistant API/WebSocket URL builders.
+
+## [1.0.2] - 2026-12-30
+
+### Changed
+- Disabled headless Chromium and 1:1 remote browser mode by default (`enable_remote_browser: false`, `default_mode: "legacy"`).
+- Lazy-loaded `puppeteer-core` only when a remote browser session is started.
+- Updated frontend toolbar to hide remote controls and force `legacy` mode when remote mode is disabled.
+
+### Fixed
+- Fixed Supervisor WebSocket URL resolution to `ws://supervisor/core/websocket`.
+
+### Security
+- Guarded all `/api/remote/*` endpoints to return `HTTP 403` when `enable_remote_browser` is `false`.
+
+## [1.0.1] - 2026-12-30
+
+### Fixed
+- Migrated `Dockerfile` from Debian (`apt-get`) to Alpine (`apk add`) to match Home Assistant Supervisor base images (`ghcr.io/home-assistant/*-base:latest`), including `/usr/bin/chromium` symlink.
+- Updated `build.yaml` to reference `ghcr.io/home-assistant/amd64-base:latest` and `ghcr.io/home-assistant/aarch64-base:latest`.
+- Updated `puppeteer-core` v26 launch option from `headless: 'new'` to `headless: true`.
+
+## [1.0.0] - 2026-12-30
+
+### Added
+- Initial release of LegacyDash as a Home Assistant add-on and Docker Compose service.
+- Hybrid architecture combining a strict-ES5 `legacy` dashboard and an opt-in headless Chromium `remote` browser streamer.
+- Optional HMAC-signed `kiosk_pin` protection with trusted Supervisor Ingress verification, strict per-domain service allow-list, admin path blocking, CSRF Same-Origin checks, and security headers (`CSP`, `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`).
+- Automated test suite validating ES5 syntax (`acorn`), legacy CSS constraints, zero external CDN usage, YAML manifests/translations, LF line endings, privacy scan, and backend integration tests.
