@@ -1,5 +1,8 @@
 # Changelog
 
+## 1.0.3
+- **Supervisor-REST-API-URL korrigiert:** Behebt `HTTP 403 on /api/states` im Add-on-Betrieb — `new URL('/api/states', 'http://supervisor/core/')` hatte bisher `/core/` verworfen. Alle REST-Aufrufe gehen jetzt korrekt an `http://supervisor/core/api/...`.
+
 ## 1.0.2
 - **RAM-Schonmodus als Standard:** Chromium und der 1:1 Remote-Browser-Modus sind standardmäßig deaktiviert (`enable_remote_browser: false`, `default_mode: "legacy"`). `puppeteer-core` wird erst bei aktivem Remote-Modus lazy geladen.
 - **Supervisor-WebSocket-URL korrigiert:** Im Add-on-Betrieb verbindet sich LegacyDash jetzt korrekt mit `ws://supervisor/core/websocket`, sodass Dashboards und Räume im Legacy-Modus automatisch ohne manuelles Token geladen werden.

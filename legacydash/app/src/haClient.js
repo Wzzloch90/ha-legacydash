@@ -152,11 +152,17 @@ class HaClient {
     return headers;
   }
 
+  _buildApiUrl(apiPath) {
+    const cleanBase = `${String(this.config.haApiUrl || '').replace(/\/+$/, '')}/`;
+    const cleanRel = String(apiPath || '').replace(/^\/+/, '');
+    return new URL(cleanRel, cleanBase);
+  }
+
   _request(method, apiPath, body = null, expectBinary = false, timeoutMs = 8000) {
     return new Promise((resolve, reject) => {
       let target;
       try {
-        target = new URL(apiPath, `${this.config.haApiUrl}/`);
+        target = this._buildApiUrl(apiPath);
       } catch (err) {
         return reject(new Error(`Invalid Home Assistant API URL: ${err.message}`));
       }
