@@ -4,6 +4,13 @@ const http = require('http');
 const https = require('https');
 const { URL } = require('url');
 const WebSocket = require('ws');
+const {
+  UI_ICONS,
+  pickEntityIcon,
+  collectIconPaths,
+  isValidMdiName,
+  resolveMdiPath,
+} = require('./iconResolver');
 
 const ALLOWED_SERVICES_BY_DOMAIN = {
   light: new Set(['toggle', 'turn_on', 'turn_off']),
@@ -79,47 +86,114 @@ const INTERESTING_DOMAINS = new Set(DOMAIN_ORDER);
 
 const METADATA_TTL_MS = 60 * 1000;
 
-function extractEntitiesFromNode(node, outSet) {
+function extractCardItemsFromNode(node, outList, seenMap) {
   if (!node) return;
-  if (typeof node === 'string') {
-    if (/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(node.trim())) {
-      outSet.add(node.trim());
+  const addItem = (entityId, name, icon, cardType) => {
+    const cleanId = typeof entityId === 'string' ? entityId.trim() : '';
+    if (!/^[a-z0-9_]+\.[a-z0-9_]+$/i.test(cleanId)) return;
+    const cleanName = typeof name === 'string' && name.trim() ? name.trim() : null;
+    const cleanIcon = isValidMdiName(icon) && resolveMdiPath(icon) ? icon.trim().toLowerCase() : null;
+    const cleanType = typeof cardType === 'string' && cardType.trim() ? cardType.trim() : null;
+    if (seenMap.has(cleanId)) {
+      const existing = seenMap.get(cleanId);
+      if (!existing.name && cleanName) existing.name = cleanName;
+      if (!existing.icon && cleanIcon) existing.icon = cleanIcon;
+      if (!existing.cardType && cleanType) existing.cardType = cleanType;
+      return;
     }
+    const item = { entity_id: cleanId };
+    if (cleanName) item.name = cleanName;
+    if (cleanIcon) item.icon = cleanIcon;
+    if (cleanType) item.cardType = cleanType;
+    seenMap.set(cleanId, item);
+    outList.push(item);
+  };
+
+  if (typeof node === 'string') {
+    addItem(node, null, null, null);
     return;
   }
   if (Array.isArray(node)) {
     for (let i = 0; i < node.length; i += 1) {
-      extractEntitiesFromNode(node[i], outSet);
+      extractCardItemsFromNode(node[i], outList, seenMap);
     }
     return;
   }
   if (typeof node !== 'object') return;
 
-  if (typeof node.entity === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(node.entity.trim())) {
-    outSet.add(node.entity.trim());
+  const cardType = typeof node.type === 'string' ? node.type : null;
+  const cardName = typeof node.name === 'string' ? node.name : null;
+  const cardIcon = typeof node.icon === 'string' ? node.icon : null;
+
+  // Skip heading cards as entities (their text is handled as section title)
+  if (cardType === 'heading') return;
+
+  const hasContainer =
+    Array.isArray(node.entities) ||
+    Array.isArray(node.cards) ||
+    Array.isArray(node.sections) ||
+    Array.isArray(node.elements) ||
+    Boolean(node.card);
+
+  if (typeof node.entity === 'string') {
+    addItem(node.entity, cardName, cardIcon, cardType);
   }
-  if (typeof node.entity_id === 'string' && /^[a-z0-9_]+\.[a-z0-9_]+$/i.test(node.entity_id.trim())) {
-    outSet.add(node.entity_id.trim());
+  if (typeof node.entity_id === 'string') {
+    addItem(node.entity_id, cardName, cardIcon, cardType);
   }
-  if (Array.isArray(node.entities)) {
-    extractEntitiesFromNode(node.entities, outSet);
-  }
-  if (Array.isArray(node.cards)) {
-    extractEntitiesFromNode(node.cards, outSet);
-  }
-  if (Array.isArray(node.sections)) {
-    extractEntitiesFromNode(node.sections, outSet);
-  }
-  if (node.card) {
-    extractEntitiesFromNode(node.card, outSet);
-  }
-  if (Array.isArray(node.elements)) {
-    extractEntitiesFromNode(node.elements, outSet);
+
+  if (hasContainer) {
+    if (Array.isArray(node.entities)) {
+      extractCardItemsFromNode(node.entities, outList, seenMap);
+    }
+    if (Array.isArray(node.cards)) {
+      extractCardItemsFromNode(node.cards, outList, seenMap);
+    }
+    if (Array.isArray(node.sections)) {
+      extractCardItemsFromNode(node.sections, outList, seenMap);
+    }
+    if (node.card) {
+      extractCardItemsFromNode(node.card, outList, seenMap);
+    }
+    if (Array.isArray(node.elements)) {
+      extractCardItemsFromNode(node.elements, outList, seenMap);
+    }
   }
   if (Array.isArray(node.badges)) {
-    extractEntitiesFromNode(node.badges, outSet);
+    extractCardItemsFromNode(node.badges, outList, seenMap);
   }
 }
+
+function extractSectionHeading(section) {
+  if (!section || typeof section !== 'object') return { title: null, icon: null };
+  if (typeof section.title === 'string' && section.title.trim()) {
+    return {
+      title: section.title.trim(),
+      icon: isValidMdiName(section.icon) && resolveMdiPath(section.icon) ? section.icon.trim().toLowerCase() : null,
+    };
+  }
+  if (Array.isArray(section.cards) && section.cards.length > 0) {
+    const first = section.cards[0];
+    if (first && first.type === 'heading' && typeof first.heading === 'string' && first.heading.trim()) {
+      return {
+        title: first.heading.trim(),
+        icon: isValidMdiName(first.icon) && resolveMdiPath(first.icon) ? first.icon.trim().toLowerCase() : null,
+      };
+    }
+  }
+  return { title: null, icon: null };
+}
+
+function extractEntitiesFromNode(node, outSet) {
+  const list = [];
+  const seen = new Map();
+  extractCardItemsFromNode(node, list, seen);
+  for (let i = 0; i < list.length; i += 1) {
+    outSet.add(list[i].entity_id);
+  }
+}
+
+const GENERIC_VIEW_TITLES = new Set(['start', 'default', 'view', 'ansicht']);
 
 function getDomain(entityId) {
   const idx = entityId.indexOf('.');
@@ -447,6 +521,38 @@ class HaClient {
     return list;
   }
 
+  resolveIconsForStates(states, metadata, extraIcons) {
+    const entityReg = (metadata && Array.isArray(metadata.entities)) ? metadata.entities : [];
+    const regMap = new Map();
+    for (let i = 0; i < entityReg.length; i += 1) {
+      const er = entityReg[i];
+      if (er && er.entity_id) regMap.set(er.entity_id, er);
+    }
+
+    const entityIcons = {};
+    const iconSet = new Set(UI_ICONS);
+    if (Array.isArray(extraIcons)) {
+      for (let i = 0; i < extraIcons.length; i += 1) {
+        if (isValidMdiName(extraIcons[i])) iconSet.add(extraIcons[i].trim().toLowerCase());
+      }
+    }
+
+    if (Array.isArray(states)) {
+      for (let i = 0; i < states.length; i += 1) {
+        const st = states[i];
+        if (!st || !st.entity_id) continue;
+        const icon = pickEntityIcon(st, regMap.get(st.entity_id) || null, null);
+        entityIcons[st.entity_id] = icon;
+        iconSet.add(icon);
+      }
+    }
+
+    return {
+      entityIcons,
+      icons: collectIconPaths(iconSet),
+    };
+  }
+
   buildLegacyModel(states, metadata, configuredDashboards) {
     const stateMap = new Map();
     for (let i = 0; i < states.length; i += 1) {
@@ -454,61 +560,158 @@ class HaClient {
       if (st && st.entity_id) stateMap.set(st.entity_id, st);
     }
 
+    const areas = (metadata && Array.isArray(metadata.areas)) ? metadata.areas : [];
+    const entityReg = (metadata && Array.isArray(metadata.entities)) ? metadata.entities : [];
+    const deviceReg = (metadata && Array.isArray(metadata.devices)) ? metadata.devices : [];
+    const regMap = new Map();
+    for (let i = 0; i < entityReg.length; i += 1) {
+      const er = entityReg[i];
+      if (er && er.entity_id) regMap.set(er.entity_id, er);
+    }
+
+    const iconSet = new Set(UI_ICONS);
     const tabs = [];
 
-    // 1. Lovelace dashboards with extracted entity cards
+    // Collect raw Lovelace views first so we can keep tab titles concise and avoid redundant prefixes
+    const rawLovelaceViews = [];
+    const viewTitleCounts = new Map();
     const lovelaceConfigs = (metadata && metadata.lovelaceConfigs) || {};
-    const addLovelaceTabs = (cfg, labelPrefix, idPrefix) => {
+
+    const collectViews = (cfg, labelPrefix, idPrefix) => {
       if (!cfg || !Array.isArray(cfg.views)) return;
       for (let i = 0; i < cfg.views.length; i += 1) {
         const view = cfg.views[i];
         if (!view || typeof view !== 'object') continue;
-        const found = new Set();
-        extractEntitiesFromNode(view.badges, found);
-        extractEntitiesFromNode(view.sections, found);
-        extractEntitiesFromNode(view.cards, found);
-        const entities = Array.from(found).filter((id) => stateMap.has(id));
-        if (entities.length === 0) continue;
         const viewTitle = view.title || (i === 0 ? labelPrefix : `${labelPrefix} ${i + 1}`);
-        let fullTitle;
-        if (cfg.views.length === 1) {
-          fullTitle = labelPrefix || viewTitle;
-        } else if (!labelPrefix || viewTitle === labelPrefix) {
-          fullTitle = viewTitle;
-        } else {
-          fullTitle = `${labelPrefix} · ${viewTitle}`;
-        }
-        tabs.push({
+        const key = String(viewTitle || '').trim().toLowerCase();
+        viewTitleCounts.set(key, (viewTitleCounts.get(key) || 0) + 1);
+        rawLovelaceViews.push({
+          view,
+          viewTitle,
+          labelPrefix,
           id: `${idPrefix}_${i}`,
-          title: fullTitle,
-          kind: 'lovelace',
-          groups: [
-            {
-              title: viewTitle,
-              entities,
-            },
-          ],
+          isSingleView: cfg.views.length === 1,
         });
       }
     };
 
     if (lovelaceConfigs.__default__) {
-      addLovelaceTabs(lovelaceConfigs.__default__, 'Übersicht', 'll_default');
+      collectViews(lovelaceConfigs.__default__, 'Übersicht', 'll_default');
     }
     const haDashboards = (metadata && Array.isArray(metadata.dashboards)) ? metadata.dashboards : [];
     for (let i = 0; i < haDashboards.length; i += 1) {
       const d = haDashboards[i];
       if (!d || !d.url_path) continue;
       if (lovelaceConfigs[d.url_path]) {
-        addLovelaceTabs(lovelaceConfigs[d.url_path], d.title || d.url_path, `ll_${d.url_path}`);
+        collectViews(lovelaceConfigs[d.url_path], d.title || d.url_path, `ll_${d.url_path}`);
       }
     }
 
-    // 2. Areas (Räume) tab from HA Area / Entity / Device registries
-    const areas = (metadata && Array.isArray(metadata.areas)) ? metadata.areas : [];
-    const entityReg = (metadata && Array.isArray(metadata.entities)) ? metadata.entities : [];
-    const deviceReg = (metadata && Array.isArray(metadata.devices)) ? metadata.devices : [];
+    const finalizeItems = (rawItems) => {
+      const items = [];
+      const entities = [];
+      for (let i = 0; i < rawItems.length; i += 1) {
+        const r = rawItems[i];
+        const st = stateMap.get(r.entity_id);
+        if (!st) continue;
+        const resolvedIcon = pickEntityIcon(st, regMap.get(r.entity_id) || null, r.icon || null);
+        iconSet.add(resolvedIcon);
+        const item = { entity_id: r.entity_id, icon: resolvedIcon };
+        if (r.name) item.name = r.name;
+        if (r.cardType) item.cardType = r.cardType;
+        items.push(item);
+        entities.push(r.entity_id);
+      }
+      return { items, entities };
+    };
 
+    // 1. Lovelace dashboards with preserved sections, custom names, and MDI icons
+    for (let i = 0; i < rawLovelaceViews.length; i += 1) {
+      const entry = rawLovelaceViews[i];
+      const view = entry.view;
+      const groups = [];
+      const viewTitleLower = String(entry.viewTitle || '').trim().toLowerCase();
+
+      // Badges row if present
+      if (Array.isArray(view.badges) && view.badges.length > 0) {
+        const badgeList = [];
+        extractCardItemsFromNode(view.badges, badgeList, new Map());
+        const finalized = finalizeItems(badgeList);
+        if (finalized.items.length > 0) {
+          groups.push({
+            title: 'Status',
+            entities: finalized.entities,
+            items: finalized.items,
+          });
+        }
+      }
+
+      // Preserve Lovelace sections as distinct groups
+      if (Array.isArray(view.sections) && view.sections.length > 0) {
+        for (let s = 0; s < view.sections.length; s += 1) {
+          const sec = view.sections[s];
+          const secList = [];
+          extractCardItemsFromNode(sec, secList, new Map());
+          const finalized = finalizeItems(secList);
+          if (finalized.items.length === 0) continue;
+          const heading = extractSectionHeading(sec);
+          const grp = {
+            title: heading.title || (view.sections.length === 1 ? entry.viewTitle : `Bereich ${s + 1}`),
+            entities: finalized.entities,
+            items: finalized.items,
+          };
+          if (heading.icon) {
+            grp.icon = heading.icon;
+            iconSet.add(heading.icon);
+          }
+          groups.push(grp);
+        }
+      }
+
+      // Legacy view.cards (masonry / panel views)
+      if (Array.isArray(view.cards) && view.cards.length > 0) {
+        const cardList = [];
+        extractCardItemsFromNode(view.cards, cardList, new Map());
+        const finalized = finalizeItems(cardList);
+        if (finalized.items.length > 0) {
+          groups.push({
+            title: entry.viewTitle,
+            entities: finalized.entities,
+            items: finalized.items,
+          });
+        }
+      }
+
+      if (groups.length === 0) continue;
+
+      let fullTitle;
+      const isDuplicateTitle = (viewTitleCounts.get(viewTitleLower) || 0) > 1;
+      if (entry.isSingleView && (GENERIC_VIEW_TITLES.has(viewTitleLower) || !entry.viewTitle)) {
+        fullTitle = entry.labelPrefix || entry.viewTitle;
+      } else if (entry.isSingleView && entry.labelPrefix) {
+        fullTitle = entry.labelPrefix;
+      } else if (isDuplicateTitle && entry.labelPrefix && entry.viewTitle !== entry.labelPrefix) {
+        fullTitle = `${entry.labelPrefix} · ${entry.viewTitle}`;
+      } else {
+        fullTitle = entry.viewTitle || entry.labelPrefix;
+      }
+
+      const viewIcon =
+        isValidMdiName(view.icon) && resolveMdiPath(view.icon)
+          ? view.icon.trim().toLowerCase()
+          : 'mdi:view-dashboard-outline';
+      iconSet.add(viewIcon);
+
+      tabs.push({
+        id: entry.id,
+        title: fullTitle,
+        icon: viewIcon,
+        kind: 'lovelace',
+        groups,
+      });
+    }
+
+    // 2. Areas (Räume) tab from HA Area / Entity / Device registries (excluding diagnostic/config)
     if (areas.length > 0 && entityReg.length > 0) {
       const deviceAreaMap = new Map();
       for (let i = 0; i < deviceReg.length; i += 1) {
@@ -518,12 +721,16 @@ class HaClient {
         }
       }
 
-      const areaNameMap = new Map();
+      const areaMetaMap = new Map();
       const areaGroupsMap = new Map();
       for (let i = 0; i < areas.length; i += 1) {
         const a = areas[i];
         if (a && a.area_id) {
-          areaNameMap.set(a.area_id, a.name || a.area_id);
+          const areaIcon =
+            isValidMdiName(a.icon) && resolveMdiPath(a.icon)
+              ? a.icon.trim().toLowerCase()
+              : 'mdi:home-outline';
+          areaMetaMap.set(a.area_id, { name: a.name || a.area_id, icon: areaIcon });
           areaGroupsMap.set(a.area_id, []);
         }
       }
@@ -531,6 +738,7 @@ class HaClient {
       for (let i = 0; i < entityReg.length; i += 1) {
         const er = entityReg[i];
         if (!er || !er.entity_id || er.disabled_by || er.hidden_by) continue;
+        if (er.entity_category === 'diagnostic' || er.entity_category === 'config') continue;
         const st = stateMap.get(er.entity_id);
         if (!st) continue;
         const domain = getDomain(er.entity_id);
@@ -544,36 +752,46 @@ class HaClient {
       }
 
       const areaGroups = [];
-      areaGroupsMap.forEach((entities, areaId) => {
-        if (entities.length === 0) return;
-        entities.sort((a, b) => {
+      areaGroupsMap.forEach((entityIds, areaId) => {
+        if (entityIds.length === 0) return;
+        entityIds.sort((a, b) => {
           const da = DOMAIN_ORDER.indexOf(getDomain(a));
           const db = DOMAIN_ORDER.indexOf(getDomain(b));
           if (da !== db) return da - db;
           return a.localeCompare(b);
         });
+        const meta = areaMetaMap.get(areaId);
+        iconSet.add(meta.icon);
+        const finalized = finalizeItems(entityIds.map((id) => ({ entity_id: id })));
         areaGroups.push({
-          title: areaNameMap.get(areaId),
-          entities,
+          title: meta.name,
+          icon: meta.icon,
+          entities: finalized.entities,
+          items: finalized.items,
         });
       });
 
       areaGroups.sort((a, b) => a.title.localeCompare(b.title));
       if (areaGroups.length > 0) {
+        iconSet.add('mdi:home-group');
         tabs.push({
           id: 'areas',
           title: 'Räume',
+          icon: 'mdi:home-group',
           kind: 'areas',
           groups: areaGroups,
         });
       }
     }
 
-    // 3. Categories (Kategorien) tab grouped by domain
+    // 3. Categories (Kategorien) tab grouped by domain (excluding diagnostic/config)
     const domainBuckets = new Map();
     for (let i = 0; i < states.length; i += 1) {
       const st = states[i];
       if (!st || !st.entity_id) continue;
+      const reg = regMap.get(st.entity_id);
+      if (reg && (reg.disabled_by || reg.hidden_by)) continue;
+      if (reg && (reg.entity_category === 'diagnostic' || reg.entity_category === 'config')) continue;
       const domain = getDomain(st.entity_id);
       if (!INTERESTING_DOMAINS.has(domain)) continue;
       if (domain === 'sensor' && shouldSkipSensor(st)) continue;
@@ -582,34 +800,67 @@ class HaClient {
     }
 
     const domainGroups = [];
+    const domainGroupIcons = {
+      weather: 'mdi:weather-partly-cloudy',
+      light: 'mdi:lightbulb-group-outline',
+      climate: 'mdi:thermostat',
+      cover: 'mdi:window-shutter',
+      switch: 'mdi:toggle-switch-outline',
+      input_boolean: 'mdi:check-circle-outline',
+      media_player: 'mdi:speaker-multiple',
+      scene: 'mdi:palette-outline',
+      script: 'mdi:script-text-outline',
+      button: 'mdi:gesture-tap-button',
+      fan: 'mdi:fan',
+      lock: 'mdi:lock-outline',
+      vacuum: 'mdi:robot-vacuum',
+      camera: 'mdi:cctv',
+      person: 'mdi:account-group-outline',
+      binary_sensor: 'mdi:radiobox-marked',
+      sensor: 'mdi:chart-line',
+      automation: 'mdi:robot-outline',
+    };
+
     for (let i = 0; i < DOMAIN_ORDER.length; i += 1) {
       const domain = DOMAIN_ORDER[i];
-      const entities = domainBuckets.get(domain);
-      if (!entities || entities.length === 0) continue;
-      entities.sort((a, b) => {
+      const entityIds = domainBuckets.get(domain);
+      if (!entityIds || entityIds.length === 0) continue;
+      entityIds.sort((a, b) => {
         const fa = String((stateMap.get(a).attributes && stateMap.get(a).attributes.friendly_name) || a);
         const fb = String((stateMap.get(b).attributes && stateMap.get(b).attributes.friendly_name) || b);
         return fa.localeCompare(fb);
       });
+      const grpIcon = domainGroupIcons[domain] || 'mdi:bookmark-outline';
+      iconSet.add(grpIcon);
+      const finalized = finalizeItems(entityIds.slice(0, 60).map((id) => ({ entity_id: id })));
       domainGroups.push({
         title: DOMAIN_LABELS[domain] || domain,
         domain,
-        entities: entities.slice(0, 60),
+        icon: grpIcon,
+        entities: finalized.entities,
+        items: finalized.items,
       });
     }
 
     if (domainGroups.length > 0) {
+      iconSet.add('mdi:view-grid-outline');
       tabs.push({
         id: 'domains',
         title: 'Kategorien',
+        icon: 'mdi:view-grid-outline',
         kind: 'domains',
         groups: domainGroups,
       });
     }
 
+    // Build dynamic entityIcons map for all states
+    const resolved = this.resolveIconsForStates(states, metadata, Array.from(iconSet));
+
     return {
       dashboards: this.buildDashboardList(metadata, configuredDashboards),
       tabs,
+      entityIcons: resolved.entityIcons,
+      icons: resolved.icons,
     };
   }
 }
@@ -618,4 +869,5 @@ module.exports = {
   ALLOWED_SERVICES_BY_DOMAIN,
   HaClient,
   extractEntitiesFromNode,
+  extractCardItemsFromNode,
 };

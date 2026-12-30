@@ -1,4 +1,5 @@
-/* LegacyDash — Strict Legacy-Safe CSS (iOS 9+ Safari / Android 4.4+ WebView)
+/* LegacyDash v1.1 — Home Assistant Tile-inspired Legacy-Safe CSS
+ * Compatible with iOS 9+ Safari and Android 4.4+ WebView.
  * No CSS custom properties, no CSS Grid, no flexbox gap.
  */
 
@@ -22,17 +23,35 @@ html, body {
 }
 
 body.theme-dark {
-  background-color: #0e1622;
+  background-color: #0c121c;
   color: #edf2f8;
 }
 
 body.theme-light {
-  background-color: #eef2f7;
+  background-color: #edf1f7;
   color: #16202e;
 }
 
 .hidden {
   display: none !important;
+}
+
+.ha-svg {
+  display: inline-block;
+  vertical-align: middle;
+  width: 22px;
+  height: 22px;
+  fill: currentColor;
+}
+
+.ha-svg-sm {
+  width: 17px;
+  height: 17px;
+}
+
+.ha-svg-xs {
+  width: 15px;
+  height: 15px;
 }
 
 .view-pane {
@@ -45,20 +64,20 @@ body.theme-light {
   height: 100%;
 }
 
-/* --- Floating Toolbar Toggle --- */
+/* --- Floating Toolbar Toggle (only shown when Remote mode enabled) --- */
 .toolbar-fab {
   position: fixed;
   top: 10px;
   right: 10px;
   z-index: 900;
-  width: 44px;
-  height: 44px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  border-radius: 22px;
-  background-color: rgba(18, 28, 42, 0.72);
-  color: #ffffff;
-  font-size: 20px;
-  line-height: 42px;
+  width: 42px;
+  height: 42px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  border-radius: 21px;
+  background-color: rgba(21, 31, 46, 0.85);
+  color: #edf2f8;
+  font-size: 19px;
+  line-height: 40px;
   text-align: center;
   padding: 0;
   cursor: pointer;
@@ -66,9 +85,9 @@ body.theme-light {
 }
 
 body.theme-light .toolbar-fab {
-  background-color: rgba(255, 255, 255, 0.85);
+  background-color: rgba(255, 255, 255, 0.92);
   color: #16202e;
-  border-color: rgba(22, 32, 46, 0.2);
+  border-color: rgba(22, 32, 46, 0.16);
 }
 
 /* --- Collapsible Mini Toolbar --- */
@@ -79,15 +98,15 @@ body.theme-light .toolbar-fab {
   right: 0;
   z-index: 950;
   padding: 8px 10px;
-  background-color: rgba(14, 22, 34, 0.94);
-  border-bottom: 1px solid #2b3a4f;
+  background-color: rgba(12, 18, 28, 0.96);
+  border-bottom: 1px solid #24344b;
   overflow-x: auto;
   -webkit-overflow-scrolling: touch;
   white-space: nowrap;
 }
 
 body.theme-light .mini-toolbar {
-  background-color: rgba(255, 255, 255, 0.96);
+  background-color: rgba(255, 255, 255, 0.97);
   border-bottom-color: #cbd5e1;
 }
 
@@ -105,16 +124,16 @@ body.theme-light .mini-toolbar {
 .tb-btn {
   display: inline-block;
   vertical-align: middle;
-  height: 40px;
+  height: 38px;
   padding: 0 12px;
   margin-right: 4px;
-  border: 1px solid #354761;
+  border: 1px solid #30425b;
   border-radius: 8px;
-  background-color: #1c2a3e;
+  background-color: #192537;
   color: #edf2f8;
   font-size: 14px;
   font-weight: 600;
-  line-height: 38px;
+  line-height: 36px;
   cursor: pointer;
   outline: none;
 }
@@ -132,10 +151,10 @@ body.theme-light .tb-btn {
 }
 
 .tb-btn-close {
-  width: 40px;
+  width: 38px;
   padding: 0;
   font-size: 22px;
-  background-color: #2b3749;
+  background-color: #273447;
 }
 
 /* --- Remote Browser Mode --- */
@@ -198,7 +217,7 @@ body.theme-light .tb-btn {
   z-index: 800;
   padding: 12px 16px;
   border-radius: 10px;
-  background-color: rgba(20, 30, 46, 0.92);
+  background-color: rgba(20, 30, 46, 0.94);
   border: 1px solid #3c5474;
   color: #edf2f8;
   font-size: 14px;
@@ -222,15 +241,19 @@ body.theme-light .tb-btn {
 #legacy-view {
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
-  padding-bottom: 28px;
+  padding-bottom: 24px;
+}
+
+body.has-remote-fab .legacy-header {
+  padding-right: 64px;
 }
 
 .legacy-header {
   display: table;
   width: 100%;
-  padding: 14px 66px 10px 16px;
-  background-color: #131e2e;
-  border-bottom: 1px solid #243347;
+  padding: 12px 16px 10px 16px;
+  background-color: #111a28;
+  border-bottom: 1px solid #202e42;
 }
 
 body.theme-light .legacy-header {
@@ -247,74 +270,130 @@ body.theme-light .legacy-header {
   display: table-cell;
   vertical-align: middle;
   text-align: right;
-  width: 120px;
+  white-space: nowrap;
 }
 
 .legacy-clock {
-  font-size: 32px;
+  font-size: 30px;
   font-weight: 700;
-  line-height: 1.1;
-  letter-spacing: 0.5px;
+  line-height: 1.05;
+  letter-spacing: 0.4px;
 }
 
 .legacy-date {
   font-size: 13px;
-  color: #93a7c2;
-  margin-top: 2px;
+  color: #8ea3be;
+  margin-top: 3px;
 }
 
 body.theme-light .legacy-date {
   color: #5b6d82;
 }
 
+.summary-pill {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 5px 10px;
+  margin-right: 6px;
+  border-radius: 12px;
+  background-color: rgba(255, 179, 0, 0.16);
+  border: 1px solid rgba(255, 179, 0, 0.35);
+  color: #ffd166;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body.theme-light .summary-pill {
+  background-color: #fef3c7;
+  border-color: #f59e0b;
+  color: #92400e;
+}
+
 .conn-badge {
   display: inline-block;
-  padding: 4px 10px;
+  vertical-align: middle;
+  padding: 5px 10px;
+  margin-right: 6px;
   border-radius: 12px;
   font-size: 12px;
   font-weight: 600;
 }
 
 .conn-ok {
-  background-color: #14532d;
+  background-color: rgba(34, 197, 94, 0.18);
+  border: 1px solid rgba(34, 197, 94, 0.35);
   color: #86efac;
 }
 
+body.theme-light .conn-ok {
+  background-color: #dcfce7;
+  border-color: #22c55e;
+  color: #166534;
+}
+
 .conn-warn {
-  background-color: #78350f;
+  background-color: rgba(245, 158, 11, 0.2);
+  border: 1px solid rgba(245, 158, 11, 0.35);
   color: #fde68a;
 }
 
 .conn-err {
-  background-color: #7f1d1d;
+  background-color: rgba(239, 68, 68, 0.2);
+  border: 1px solid rgba(239, 68, 68, 0.4);
   color: #fecaca;
 }
 
+.hdr-icon-btn {
+  display: inline-block;
+  vertical-align: middle;
+  width: 36px;
+  height: 36px;
+  padding: 0;
+  margin-left: 4px;
+  border-radius: 10px;
+  border: 1px solid #26364d;
+  background-color: #172233;
+  color: #c7d6ea;
+  font-size: 16px;
+  line-height: 34px;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+}
+
+body.theme-light .hdr-icon-btn {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+/* --- Wrapped Tab Bar (No Ugly Horizontal Scrollbar) --- */
 .legacy-tabs {
-  padding: 10px 12px;
-  background-color: #101927;
-  border-bottom: 1px solid #223044;
-  overflow-x: auto;
-  -webkit-overflow-scrolling: touch;
-  white-space: nowrap;
+  padding: 8px 12px 4px 12px;
+  background-color: #0e1623;
+  border-bottom: 1px solid #1d2a3d;
+  white-space: normal;
+  font-size: 0;
 }
 
 body.theme-light .legacy-tabs {
-  background-color: #e6ecf4;
-  border-bottom-color: #d0d9e4;
+  background-color: #e4eaf3;
+  border-bottom-color: #cfd8e5;
 }
 
 .tab-btn {
   display: inline-block;
-  height: 44px;
-  line-height: 42px;
-  padding: 0 16px;
-  margin-right: 8px;
-  border-radius: 22px;
-  border: 1px solid #2b3e57;
-  background-color: #192638;
-  color: #c6d4e6;
-  font-size: 15px;
+  vertical-align: middle;
+  height: 36px;
+  line-height: 34px;
+  padding: 0 13px;
+  margin-right: 6px;
+  margin-bottom: 6px;
+  border-radius: 18px;
+  border: 1px solid #26374e;
+  background-color: #151f2e;
+  color: #bccbe0;
+  font-size: 13px;
   font-weight: 600;
   cursor: pointer;
   outline: none;
@@ -322,7 +401,7 @@ body.theme-light .legacy-tabs {
 
 body.theme-light .tab-btn {
   background-color: #ffffff;
-  color: #2b3a4f;
+  color: #334155;
   border-color: #cbd5e1;
 }
 
@@ -332,10 +411,17 @@ body.theme-light .tab-btn {
   color: #ffffff;
 }
 
+.tab-icon-wrap {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 5px;
+  margin-top: -2px;
+}
+
 .legacy-banner {
   margin: 12px 14px 0 14px;
   padding: 10px 14px;
-  border-radius: 8px;
+  border-radius: 10px;
   background-color: #5c1e1e;
   border: 1px solid #dc2626;
   color: #ffe4e4;
@@ -347,22 +433,32 @@ body.theme-light .tab-btn {
 }
 
 .group-section {
-  margin-bottom: 18px;
+  margin-bottom: 16px;
 }
 
 .group-title {
-  margin: 6px 6px 8px 6px;
-  font-size: 13px;
+  margin: 6px 6px 7px 6px;
+  font-size: 12px;
   font-weight: 700;
   text-transform: uppercase;
-  letter-spacing: 0.8px;
+  letter-spacing: 0.9px;
   color: #7ea0c9;
+  line-height: 18px;
 }
 
 body.theme-light .group-title {
   color: #4b6078;
 }
 
+.group-title-icon {
+  display: inline-block;
+  vertical-align: middle;
+  margin-right: 6px;
+  margin-top: -2px;
+  opacity: 0.85;
+}
+
+/* --- Aligned Legacy-Safe Multi-Column Grid --- */
 .tile-wrap {
   font-size: 0;
 }
@@ -375,9 +471,16 @@ body.theme-light .group-title {
   font-size: 15px;
 }
 
-@media screen and (max-width: 980px) {
+.tile-slot-wide {
+  width: 50%;
+}
+
+@media screen and (max-width: 1024px) {
   .tile-slot {
     width: 33.3333%;
+  }
+  .tile-slot-wide {
+    width: 66.6666%;
   }
 }
 
@@ -385,76 +488,170 @@ body.theme-light .group-title {
   .tile-slot {
     width: 50%;
   }
-}
-
-.tile-slot-wide {
-  width: 50%;
-}
-
-@media screen and (max-width: 680px) {
   .tile-slot-wide {
     width: 100%;
   }
 }
 
+/* --- Elevated HA Tile Card --- */
 .tile {
   position: relative;
-  min-height: 92px;
-  padding: 12px 14px;
-  border-radius: 12px;
-  border: 1px solid #25364d;
-  background-color: #172334;
+  height: 128px;
+  padding: 12px 13px;
+  border-radius: 14px;
+  border: 1px solid #233248;
+  background-color: #151f2e;
   color: #edf2f8;
   cursor: pointer;
   overflow: hidden;
+  -webkit-box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
+  box-shadow: 0 2px 6px rgba(0, 0, 0, 0.25);
   -webkit-user-select: none;
   user-select: none;
 }
 
+.tile-auto-h {
+  height: auto;
+  min-height: 128px;
+}
+
 body.theme-light .tile {
   background-color: #ffffff;
-  border-color: #d3dce8;
+  border-color: #d6dfea;
   color: #16202e;
+  -webkit-box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
+  box-shadow: 0 1px 4px rgba(15, 23, 42, 0.08);
 }
 
 .tile.tile-on {
-  background-color: #1e3b5c;
-  border-color: #41bdf5;
+  background-color: #162c45;
+  border-color: #03a9f4;
 }
 
 body.theme-light .tile.tile-on {
-  background-color: #e0f3fe;
+  background-color: #e6f5fe;
   border-color: #0284c7;
 }
 
 .tile.tile-warm {
-  background-color: #3d3118;
-  border-color: #f59e0b;
+  background-color: #2b2416;
+  border-color: #ffb300;
 }
 
 body.theme-light .tile.tile-warm {
-  background-color: #fef3c7;
-  border-color: #d97706;
+  background-color: #fff8e1;
+  border-color: #f59e0b;
+}
+
+.tile.tile-heat {
+  background-color: #2d1e1c;
+  border-color: #ff7043;
+}
+
+body.theme-light .tile.tile-heat {
+  background-color: #fff1ed;
+  border-color: #ef6c00;
+}
+
+.tile.tile-green {
+  background-color: #132924;
+  border-color: #22c55e;
+}
+
+body.theme-light .tile.tile-green {
+  background-color: #ecfdf5;
+  border-color: #16a34a;
 }
 
 .tile.tile-unavailable {
-  opacity: 0.55;
+  opacity: 0.52;
 }
 
 .tile.tile-pulse {
   border-color: #4dd0a5;
-  background-color: #19443a;
+  background-color: #193b33;
 }
 
-.tile-icon {
-  display: inline-block;
-  font-size: 20px;
-  line-height: 1;
-  margin-bottom: 6px;
+/* --- Tile Top Table Row (Circular MDI Badge + Text) --- */
+.tile-head {
+  display: table;
+  width: 100%;
+  table-layout: fixed;
+}
+
+.tile-badge-cell {
+  display: table-cell;
+  vertical-align: top;
+  width: 52px;
+}
+
+.tile-badge {
+  width: 42px;
+  height: 42px;
+  border-radius: 21px;
+  background-color: #1f2d42;
+  color: #9bb1cb;
+  text-align: center;
+  line-height: 40px;
+}
+
+body.theme-light .tile-badge {
+  background-color: #edf2f7;
+  color: #5b6d82;
+}
+
+.tile-badge.badge-amber {
+  background-color: rgba(255, 179, 0, 0.22);
+  color: #ffca28;
+}
+
+body.theme-light .tile-badge.badge-amber {
+  background-color: #fef0c7;
+  color: #d97706;
+}
+
+.tile-badge.badge-cyan {
+  background-color: rgba(3, 169, 244, 0.22);
+  color: #4fc3f7;
+}
+
+body.theme-light .tile-badge.badge-cyan {
+  background-color: #d6f0fd;
+  color: #0284c7;
+}
+
+.tile-badge.badge-heat {
+  background-color: rgba(255, 112, 67, 0.22);
+  color: #ff8a65;
+}
+
+body.theme-light .tile-badge.badge-heat {
+  background-color: #fee2e2;
+  color: #ea580c;
+}
+
+.tile-badge.badge-green {
+  background-color: rgba(34, 197, 94, 0.22);
+  color: #4ade80;
+}
+
+body.theme-light .tile-badge.badge-green {
+  background-color: #dcfce7;
+  color: #16a34a;
+}
+
+.tile-text-cell {
+  display: table-cell;
+  vertical-align: middle;
+  padding-right: 18px;
+}
+
+.tile-text-cell-full {
+  padding-right: 0;
 }
 
 .tile-name {
-  font-size: 15px;
+  font-size: 14px;
   font-weight: 600;
   line-height: 1.25;
   max-height: 2.5em;
@@ -463,14 +660,18 @@ body.theme-light .tile.tile-warm {
 }
 
 .tile-state {
-  margin-top: 6px;
-  font-size: 14px;
+  margin-top: 3px;
+  font-size: 13px;
   font-weight: 500;
-  color: #9db2cc;
+  line-height: 1.2;
+  color: #93a8c4;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 body.theme-light .tile-state {
-  color: #51647a;
+  color: #5b6d82;
 }
 
 .tile.tile-on .tile-state {
@@ -482,72 +683,201 @@ body.theme-light .tile.tile-on .tile-state {
 }
 
 .tile.tile-warm .tile-state {
-  color: #fcd34d;
+  color: #ffd166;
 }
 
 body.theme-light .tile.tile-warm .tile-state {
-  color: #92400e;
+  color: #b45309;
 }
 
-.tile-actions {
-  margin-top: 10px;
-  font-size: 0;
+.tile.tile-heat .tile-state {
+  color: #ffab91;
 }
 
-.tile-mini-btn {
-  display: inline-block;
-  min-width: 44px;
-  height: 40px;
-  line-height: 38px;
-  padding: 0 10px;
-  margin-right: 6px;
+body.theme-light .tile.tile-heat .tile-state {
+  color: #c2410c;
+}
+
+.tile.tile-green .tile-state {
+  color: #86efac;
+}
+
+body.theme-light .tile.tile-green .tile-state {
+  color: #15803d;
+}
+
+.tile-sub {
   margin-top: 4px;
-  border-radius: 8px;
-  border: 1px solid #354b68;
-  background-color: #203147;
-  color: #edf2f8;
-  font-size: 14px;
-  font-weight: 600;
-  text-align: center;
-  cursor: pointer;
+  font-size: 12px;
+  color: #8499b5;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-body.theme-light .tile-mini-btn {
-  background-color: #eef2f7;
-  border-color: #cbd5e1;
-  color: #16202e;
+body.theme-light .tile-sub {
+  color: #64748b;
 }
 
 .tile-detail-btn {
   position: absolute;
   top: 8px;
   right: 8px;
-  width: 34px;
-  height: 34px;
-  line-height: 32px;
+  width: 30px;
+  height: 30px;
+  line-height: 28px;
   text-align: center;
-  border-radius: 17px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  background-color: rgba(0, 0, 0, 0.2);
+  border-radius: 15px;
+  border: 0;
+  background-color: rgba(255, 255, 255, 0.08);
   color: inherit;
-  font-size: 16px;
   padding: 0;
+  cursor: pointer;
+}
+
+body.theme-light .tile-detail-btn {
+  background-color: rgba(15, 23, 42, 0.06);
+}
+
+/* --- Slim Progress Bar (Lights / Covers) --- */
+.tile-bar-wrap {
+  position: absolute;
+  left: 13px;
+  right: 13px;
+  bottom: 14px;
+  height: 5px;
+  border-radius: 3px;
+  background-color: rgba(255, 255, 255, 0.12);
+  overflow: hidden;
+}
+
+body.theme-light .tile-bar-wrap {
+  background-color: rgba(15, 23, 42, 0.1);
+}
+
+.tile-bar-fill {
+  height: 100%;
+  border-radius: 3px;
+  background-color: #ffb300;
+}
+
+.tile-bar-fill-cyan {
+  background-color: #03a9f4;
+}
+
+.tile-bar-above-ctrl {
+  bottom: 52px;
+  height: 4px;
+}
+
+/* --- Bottom Segmented Inline Controls (Cover / Climate / Media) --- */
+.tile-bottom-ctrl {
+  position: absolute;
+  left: 11px;
+  right: 11px;
+  bottom: 10px;
+  font-size: 0;
+  white-space: nowrap;
+}
+
+.tile-bottom-ctrl-inline {
+  position: relative;
+  left: auto;
+  right: auto;
+  bottom: auto;
+  margin-top: 12px;
+}
+
+.tile-ctrl-btn {
+  display: inline-block;
+  vertical-align: middle;
+  height: 36px;
+  line-height: 34px;
+  padding: 0 8px;
+  margin-right: 4px;
+  border-radius: 9px;
+  border: 1px solid #2b3e57;
+  background-color: #1c293d;
+  color: #e2ecf8;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: center;
+  cursor: pointer;
+  outline: none;
+}
+
+body.theme-light .tile-ctrl-btn {
+  background-color: #f1f5f9;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
+.tile-ctrl-btn-3 {
+  width: 31%;
+  margin-right: 3.5%;
+  padding: 0;
+}
+
+.tile-ctrl-btn-3-last {
+  margin-right: 0;
+}
+
+.tile-ctrl-btn-clim {
+  width: 28%;
+  padding: 0;
+  margin-right: 0;
+}
+
+.tile-clim-val {
+  display: inline-block;
+  vertical-align: middle;
+  width: 44%;
+  text-align: center;
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.tile-ctrl-btn-media {
+  width: 18.4%;
+  margin-right: 2%;
+  padding: 0;
+  font-size: 12px;
+}
+
+.tile-ctrl-btn-media-last {
+  margin-right: 0;
+}
+
+/* --- Camera Box & Graceful Fallback --- */
+.camera-box {
+  position: relative;
+  width: 100%;
+  height: 180px;
+  margin-top: 10px;
+  border-radius: 10px;
+  overflow: hidden;
+  background-color: #0b111a;
+  border: 1px solid #223045;
 }
 
 .camera-img {
   display: block;
   width: 100%;
-  height: 180px;
-  margin-top: 8px;
-  border-radius: 8px;
-  background-color: #090e16;
+  height: 100%;
+}
+
+.camera-fallback {
+  padding-top: 64px;
+  text-align: center;
+  color: #7c92ad;
+  font-size: 13px;
 }
 
 .empty-state {
-  padding: 40px 20px;
+  padding: 48px 20px;
   text-align: center;
   color: #8fa3bd;
-  font-size: 16px;
+  font-size: 15px;
 }
 
 /* --- Overlays & Modals --- */

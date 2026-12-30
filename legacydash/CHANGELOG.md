@@ -1,5 +1,15 @@
 # Changelog
 
+## 1.1.0
+- **Visuelles Overhaul (Home Assistant Tile-Design):**
+  - Echte **Home Assistant Material Design Icons (`mdi:*`)** werden serverseitig über `@mdi/js` als saubere Inline-SVGs an das Tablet geliefert (inkl. dynamischer Zustands-Icons für Lichter, Rollläden, Klima, Türen/Fenster, Wetter, Medien und Sensoren).
+  - Lovelace-**Sektionen**, **Überschriften**, benutzerdefinierte **Karten-Namen** und **View-/Area-Icons** werden übernommen.
+  - **Umbruchfähige Tab-Leiste** mit kurzen Tab-Titeln und Icons — kein abgeschnittener Text und keine graue Scrollbar mehr.
+  - **Einheitliche Kachelhöhen** und bündiges 4-/3-/2-Spalten-Raster (Wide-Cards belegen exakt 2 Spalten), Helligkeits-/Positionsbalken, Inline-Klima-Steuerung (`−`/`+`) und sauberes Kamera-Fallback bei Fehlern.
+  - **Filtert Diagnose-/Konfigurations-Entitäten** (`entity_category: diagnostic/config`) automatisch aus `Räume` und `Kategorien` heraus; lange JSON/Dict-Strings werden kompakt als `Konfiguriert` angezeigt.
+  - **Header-Aktionen** (`X aktiv`, Neu laden, Hell/Dunkel) und kein doppeltes Hamburger-Icon mehr in Home Assistant Ingress.
+  - Weiterhin **100 % strict ES5** und Legacy-CSS (kompatibel ab iOS 9 / Android 4.4, ohne CDNs).
+
 ## 1.0.3
 - **Supervisor-REST-API-URL korrigiert:** Behebt `HTTP 403 on /api/states` im Add-on-Betrieb — `new URL('/api/states', 'http://supervisor/core/')` hatte bisher `/core/` verworfen. Alle REST-Aufrufe gehen jetzt korrekt an `http://supervisor/core/api/...`.
 

@@ -36,6 +36,8 @@
 
   function updateToolbarMode() {
     var isRemote = appState.remoteEnabled && appState.mode === 'remote';
+    LD.toggleClass(LD.byId('toolbar-fab'), 'hidden', !appState.remoteEnabled);
+    LD.toggleClass(document.body, 'has-remote-fab', Boolean(appState.remoteEnabled));
     LD.toggleClass(LD.byId('btn-mode-remote'), 'hidden', !appState.remoteEnabled);
     LD.toggleClass(LD.byId('btn-dashboards'), 'hidden', !appState.remoteEnabled);
     LD.toggleClass(LD.byId('btn-mode-remote'), 'active', isRemote);
@@ -198,6 +200,19 @@
     LD.on(LD.byId('btn-theme'), 'click', function () {
       var next = LD.hasClass(document.body, 'theme-light') ? 'dark' : 'light';
       applyTheme(next);
+      if (appState.legacyCtrl && appState.legacyCtrl.updateThemeIcon) {
+        appState.legacyCtrl.updateThemeIcon();
+      }
+    });
+    LD.on(LD.byId('legacy-reload-btn'), 'click', function () {
+      if (appState.legacyCtrl) appState.legacyCtrl.reload();
+    });
+    LD.on(LD.byId('legacy-theme-btn'), 'click', function () {
+      var next = LD.hasClass(document.body, 'theme-light') ? 'dark' : 'light';
+      applyTheme(next);
+      if (appState.legacyCtrl && appState.legacyCtrl.updateThemeIcon) {
+        appState.legacyCtrl.updateThemeIcon();
+      }
     });
     LD.on(LD.byId('btn-dashboards'), 'click', function () {
       setToolbarOpen(false);

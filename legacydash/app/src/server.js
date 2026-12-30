@@ -179,7 +179,13 @@ function createApp(options = {}) {
   app.get('/api/legacy/state', pinAuth.requirePin, async (req, res) => {
     try {
       const states = await haClient.getStates();
-      res.json({ states, updatedAt: Date.now() });
+      const resolved = haClient.resolveIconsForStates(states, haClient.metadataCache, null);
+      res.json({
+        states,
+        entityIcons: resolved.entityIcons,
+        icons: resolved.icons,
+        updatedAt: Date.now(),
+      });
     } catch (err) {
       console.warn('[server] /api/legacy/state error:', err.message);
       res.status(502).json({

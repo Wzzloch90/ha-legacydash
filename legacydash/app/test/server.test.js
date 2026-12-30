@@ -545,3 +545,84 @@ test('HaClient URL builders handle Supervisor proxy and standard HA URLs', () =>
   const tlsClient = new HaClient({ haApiUrl: 'https://ha.example.local:8123' });
   assert.equal(tlsClient._buildWsUrl(), 'wss://ha.example.local:8123/api/websocket');
 });
+
+test('iconResolver resolves real MDI SVG paths and filters diagnostic/config entities', () => {
+  const { resolveMdiPath, pickEntityIcon, collectIconPaths, UI_ICONS } = require('../src/iconResolver');
+  const { HaClient } = require('../src/haClient');
+
+  const bulbPath = resolveMdiPath('mdi:lightbulb');
+  const shutterPath = resolveMdiPath('mdi:window-shutter-open');
+  const thermoPath = resolveMdiPath('mdi:thermometer');
+  assert.ok(typeof bulbPath === 'string' && bulbPath.startsWith('M'), 'Expected valid SVG path for mdi:lightbulb');
+  assert.ok(typeof shutterPath === 'string' && shutterPath.startsWith('M'), 'Expected valid SVG path for mdi:window-shutter-open');
+  assert.ok(typeof thermoPath === 'string' && thermoPath.startsWith('M'), 'Expected valid SVG path for mdi:thermometer');
+  assert.equal(resolveMdiPath('mdi:definitely-not-a-real-icon-xyz'), null);
+
+  // Priority: card override -> state attr -> registry -> fallback
+  const st = { entity_id: 'light.desk', state: 'on', attributes: { icon: 'mdi:desk-lamp' } };
+  assert.equal(pickEntityIcon(st, { icon: 'mdi:ceiling-light' }, 'mdi:lamp'), 'mdi:lamp');
+  assert.equal(pickEntityIcon(st, { icon: 'mdi:ceiling-light' }, null), 'mdi:desk-lamp');
+  assert.equal(
+    pickEntityIcon({ entity_id: 'light.desk', state: 'off', attributes: {} }, { icon: 'mdi:ceiling-light' }, null),
+    'mdi:ceiling-light'
+  );
+  assert.equal(pickEntityIcon({ entity_id: 'light.desk', state: 'on', attributes: {} }, null, null), 'mdi:lightbulb');
+
+  const uiDict = collectIconPaths(UI_ICONS);
+  assert.ok(uiDict['mdi:refresh'], 'UI icon dictionary should include mdi:refresh');
+  assert.ok(uiDict['mdi:chevron-up'], 'UI icon dictionary should include mdi:chevron-up');
+
+  // Verify buildLegacyModel preserves custom Lovelace card name/icon & filters diagnostic/config from Räume/Kategorien
+  const client = new HaClient({ haApiUrl: 'http://homeassistant:8123', defaultDashboard: '/home' });
+  const states = [
+    { entity_id: 'light.couch', state: 'on', attributes: { friendly_name: 'Couch', brightness: 128 } },
+    { entity_id: 'switch.child_lock', state: 'off', attributes: { friendly_name: 'Child lock' } },
+    { entity_id: 'sensor.rssi', state: '-60', attributes: { friendly_name: 'WiFi RSSI' } },
+  ];
+  const metadata = {
+    dashboards: [{ url_path: 'main', title: 'Main' }],
+    lovelaceConfigs: {
+      main: {
+        views: [
+          {
+            title: 'Home',
+            icon: 'mdi:home',
+            sections: [
+              {
+                cards: [
+                  { type: 'heading', heading: 'Beleuchtung', icon: 'mdi:lightbulb-group' },
+                  { type: 'tile', entity: 'light.couch', name: 'Sofa Licht', icon: 'mdi:sofa' },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    },
+    areas: [{ area_id: 'living', name: 'Wohnzimmer', icon: 'mdi:sofa' }],
+    entities: [
+      { entity_id: 'light.couch', area_id: 'living' },
+      { entity_id: 'switch.child_lock', area_id: 'living', entity_category: 'config' },
+      { entity_id: 'sensor.rssi', area_id: 'living', entity_category: 'diagnostic' },
+    ],
+    devices: [],
+  };
+
+  const model = client.buildLegacyModel(states, metadata, []);
+  const llTab = model.tabs.find((t) => t.kind === 'lovelace');
+  assert.ok(llTab, 'Expected Lovelace tab');
+  assert.equal(llTab.icon, 'mdi:home');
+  assert.equal(llTab.groups[0].title, 'Beleuchtung');
+  assert.equal(llTab.groups[0].items[0].name, 'Sofa Licht');
+  assert.equal(llTab.groups[0].items[0].icon, 'mdi:sofa');
+  assert.ok(model.icons['mdi:sofa'], 'Expected SVG path for custom card icon mdi:sofa');
+
+  const areaTab = model.tabs.find((t) => t.id === 'areas');
+  assert.ok(areaTab, 'Expected Räume tab');
+  assert.deepEqual(areaTab.groups[0].entities, ['light.couch'], 'Diagnostic/config entities must be filtered from Räume');
+
+  const domainTab = model.tabs.find((t) => t.id === 'domains');
+  assert.ok(domainTab, 'Expected Kategorien tab');
+  const allDomainEntities = domainTab.groups.flatMap((g) => g.entities);
+  assert.deepEqual(allDomainEntities, ['light.couch'], 'Diagnostic/config entities must be filtered from Kategorien');
+});

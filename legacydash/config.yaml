@@ -1,5 +1,5 @@
 name: "LegacyDash — Wallboard for Old Tablets"
-version: "1.0.3"
+version: "1.1.0"
 slug: "legacydash"
 description: "Hybrid remote-browser and ultra-lightweight ES5 dashboard viewer for older iPads (iOS 9-12) and Android tablets (4.4-7)."
 arch:
