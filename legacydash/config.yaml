@@ -1,5 +1,5 @@
 name: "LegacyDash — Wallboard for Old Tablets"
-version: "1.0.1"
+version: "1.0.2"
 slug: "legacydash"
 description: "Hybrid remote-browser and ultra-lightweight ES5 dashboard viewer for older iPads (iOS 9-12) and Android tablets (4.4-7)."
 arch:
@@ -20,8 +20,9 @@ ports_description:
 options:
   ha_url: "http://homeassistant:8123"
   ha_token: ""
-  default_mode: "remote"
+  default_mode: "legacy"
   default_dashboard: "/home"
+  enable_remote_browser: false
   remote_fps: 2
   remote_quality: 78
   remote_scale: 1.0
@@ -38,6 +39,7 @@ schema:
   ha_token: password?
   default_mode: list(remote|legacy)
   default_dashboard: str
+  enable_remote_browser: bool
   remote_fps: int(1,10)
   remote_quality: int(30,95)
   remote_scale: float(0.5,2.0)

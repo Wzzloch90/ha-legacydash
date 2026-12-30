@@ -247,6 +247,7 @@ test('full backend integration: legacy API, remote browser, security & PIN auth'
     haToken: 'test-token',
     supervisorToken: '',
     defaultMode: 'remote',
+    enableRemoteBrowser: true,
     defaultDashboard: '/home',
     remoteMaxSessions: 2,
     remoteIdleTimeoutMinutes: 15,
@@ -476,4 +477,65 @@ test('full backend integration: legacy API, remote browser, security & PIN auth'
     await new Promise((r) => server.close(r));
     await ha.close();
   }
+});
+
+test('default RAM-saving mode disables Chromium and remote endpoints while Legacy works', async () => {
+  const ha = await createMockHaServer();
+  const mock = createMockBrowserLauncher();
+
+  const config = loadConfig({
+    haUrl: ha.url,
+    haApiUrl: ha.url,
+    haToken: 'test-token',
+    supervisorToken: '',
+    kioskPin: '',
+  });
+  assert.equal(config.enableRemoteBrowser, false);
+  assert.equal(config.defaultMode, 'legacy');
+
+  const remoteBrowser = new RemoteBrowserManager(config, {
+    launcher: mock.launcher,
+  });
+  const { app } = createApp({ config, remoteBrowser });
+  const server = await new Promise((resolve) => {
+    const s = app.listen(0, '127.0.0.1', () => resolve(s));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    const cfgRes = await httpRequest(baseUrl, 'GET', '/api/config');
+    assert.equal(cfgRes.status, 200);
+    assert.equal(cfgRes.json.defaultMode, 'legacy');
+    assert.equal(cfgRes.json.remoteEnabled, false);
+
+    const blockedSession = await httpRequest(baseUrl, 'POST', '/api/remote/session', {
+      width: 1024,
+      height: 768,
+    });
+    assert.equal(blockedSession.status, 403);
+    assert.equal(blockedSession.json.remoteDisabled, true);
+    assert.equal(mock.state.launches, 0, 'Chromium must never launch when disabled');
+
+    const legacyState = await httpRequest(baseUrl, 'GET', '/api/legacy/state');
+    assert.equal(legacyState.status, 200);
+    const legacyDash = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards');
+    assert.equal(legacyDash.status, 200);
+    assert.ok(legacyDash.json.tabs.length > 0);
+  } finally {
+    await remoteBrowser.shutdown();
+    await new Promise((r) => server.close(r));
+    await ha.close();
+  }
+});
+
+test('HaClient._buildWsUrl handles Supervisor proxy and standard HA URLs', () => {
+  const { HaClient } = require('../src/haClient');
+  const supClient = new HaClient({ haApiUrl: 'http://supervisor/core' });
+  assert.equal(supClient._buildWsUrl(), 'ws://supervisor/core/websocket');
+
+  const stdClient = new HaClient({ haApiUrl: 'http://homeassistant:8123' });
+  assert.equal(stdClient._buildWsUrl(), 'ws://homeassistant:8123/api/websocket');
+
+  const tlsClient = new HaClient({ haApiUrl: 'https://ha.example.local:8123' });
+  assert.equal(tlsClient._buildWsUrl(), 'wss://ha.example.local:8123/api/websocket');
 });

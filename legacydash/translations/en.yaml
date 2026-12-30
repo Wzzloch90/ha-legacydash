@@ -7,10 +7,13 @@ configuration:
     description: "Recommended for automatic login in 1:1 Remote Browser mode and standalone Docker setups. Create under Profile -> Security -> Long-Lived Access Tokens."
   default_mode:
     name: Default Mode
-    description: "remote = 1:1 original dashboards via Headless Chromium, legacy = ultra-lightweight ES5 dashboard directly over the Home Assistant API."
+    description: "legacy = ultra-lightweight ES5 dashboard directly over the Home Assistant API (default, minimal RAM). remote = 1:1 original dashboards via Headless Chromium (requires enable_remote_browser: true)."
   default_dashboard:
     name: Default Dashboard Path
     description: "Relative path opened on launch (e.g. /home or /lovelace/0)."
+  enable_remote_browser:
+    name: Enable 1:1 Remote Browser (Chromium)
+    description: "OFF by default to save RAM (~30 MB instead of ~300+ MB). Only enable if you want to stream 1:1 original dashboards including Custom Cards."
   remote_fps:
     name: Remote Frame Rate (FPS)
     description: "Idle target frame rate for 1:1 Remote Browser mode (1 to 10). Temporarily bursts faster after user input."

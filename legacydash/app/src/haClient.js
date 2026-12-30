@@ -254,7 +254,11 @@ class HaClient {
     const base = new URL(this.config.haApiUrl);
     base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
     const trimmed = base.pathname.replace(/\/+$/, '');
-    base.pathname = `${trimmed}/api/websocket`;
+    if (base.hostname === 'supervisor' && trimmed === '/core') {
+      base.pathname = '/core/websocket';
+    } else {
+      base.pathname = `${trimmed}/api/websocket`;
+    }
     return base.toString();
   }
 

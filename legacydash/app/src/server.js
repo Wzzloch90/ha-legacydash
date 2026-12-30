@@ -74,6 +74,7 @@ function createApp(options = {}) {
     return res.json({
       defaultMode: config.defaultMode,
       defaultDashboard: config.defaultDashboard,
+      remoteEnabled: Boolean(config.enableRemoteBrowser),
       remoteFps: config.remoteFps,
       remoteHideSidebar: config.remoteHideSidebar,
       legacyRefreshSeconds: config.legacyRefreshSeconds,
@@ -87,8 +88,17 @@ function createApp(options = {}) {
   // Optional PIN authentication endpoint
   app.post('/api/pin', pinAuth.verifyPinHandler);
 
+  // Guard all remote browser endpoints when Chromium / Remote mode is disabled
+  function requireRemoteEnabled(req, res, next) {
+    if (config.enableRemoteBrowser) return next();
+    return res.status(403).json({
+      error: '1:1 Remote-Browser ist deaktiviert (enable_remote_browser: false).',
+      remoteDisabled: true,
+    });
+  }
+
   // --- Remote Browser API ---
-  app.post('/api/remote/session', pinAuth.requirePin, async (req, res) => {
+  app.post('/api/remote/session', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
     try {
       const body = req.body || {};
       const session = await remoteBrowser.createSession({
@@ -99,12 +109,15 @@ function createApp(options = {}) {
       });
       res.json(session);
     } catch (err) {
+      if (err.statusCode === 403) {
+        return res.status(403).json({ error: err.message, remoteDisabled: true });
+      }
       console.error('[server] Failed to create remote session:', err.message);
-      res.status(500).json({ error: 'Remote-Browser konnte nicht gestartet werden.' });
+      return res.status(500).json({ error: 'Remote-Browser konnte nicht gestartet werden.' });
     }
   });
 
-  app.get('/api/remote/meta', pinAuth.requirePin, async (req, res) => {
+  app.get('/api/remote/meta', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
     const sid = String(req.query.sid || '');
     const last = req.query.last;
     const timeout = req.query.timeout !== undefined ? Number(req.query.timeout) : 4000;
@@ -116,7 +129,7 @@ function createApp(options = {}) {
     return res.json(meta);
   });
 
-  app.get('/api/remote/frame', pinAuth.requirePin, (req, res) => {
+  app.get('/api/remote/frame', pinAuth.requirePin, requireRemoteEnabled, (req, res) => {
     const sid = String(req.query.sid || '');
     const frame = remoteBrowser.getFrame(sid);
     if (!frame) return res.status(404).json({ error: 'Frame not available' });
@@ -126,7 +139,7 @@ function createApp(options = {}) {
     return res.send(frame.buffer);
   });
 
-  app.post('/api/remote/input', pinAuth.requirePin, async (req, res) => {
+  app.post('/api/remote/input', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
     const body = req.body || {};
     const sid = String(body.sid || '');
     try {
@@ -139,7 +152,7 @@ function createApp(options = {}) {
     }
   });
 
-  app.delete('/api/remote/session', pinAuth.requirePin, async (req, res) => {
+  app.delete('/api/remote/session', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
     const sid = String((req.query && req.query.sid) || (req.body && req.body.sid) || '');
     const closed = await remoteBrowser.closeSession(sid);
     res.json({ ok: closed });

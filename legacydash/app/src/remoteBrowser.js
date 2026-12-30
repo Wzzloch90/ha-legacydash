@@ -4,7 +4,6 @@ const crypto = require('crypto');
 const fs = require('fs');
 const path = require('path');
 const { URL } = require('url');
-const puppeteer = require('puppeteer-core');
 const { sanitizeDashboardPath, isBlockedAdminPath } = require('./config');
 
 const ALLOWED_KEYS = new Set([
@@ -59,7 +58,10 @@ function sleep(ms) {
 class RemoteBrowserManager {
   constructor(config, options = {}) {
     this.config = config;
-    this.launcher = options.launcher || ((opts) => puppeteer.launch(opts));
+    this.launcher = options.launcher || ((opts) => {
+      const puppeteer = require('puppeteer-core');
+      return puppeteer.launch(opts);
+    });
     this.browser = null;
     this.launching = null;
     this.sessions = new Map();
@@ -179,6 +181,11 @@ class RemoteBrowserManager {
   }
 
   async createSession({ width = 1024, height = 768, dashboardPath, hideSidebar } = {}) {
+    if (!this.config.enableRemoteBrowser) {
+      const err = new Error('Remote-Browser ist deaktiviert (enable_remote_browser: false).');
+      err.statusCode = 403;
+      throw err;
+    }
     if (this.shuttingDown) {
       throw new Error('Server is shutting down');
     }

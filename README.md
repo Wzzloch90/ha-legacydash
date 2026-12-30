@@ -7,8 +7,8 @@
 
 | Modus | Technik | Ideal für | RAM auf HA-Server |
 | --- | --- | --- | --- |
-| **1:1 Remote-Browser (`remote`)** | Headless Chromium streamt adaptive JPEG-Frames + Touch-Weiterleitung | Echte Lovelace-Dashboards inkl. **aller HACS-/Custom-Cards** | ~250–350 MB (startet lazy, schaltet sich bei Idle ab) |
-| **Legacy-Dashboard (`legacy`)** | Reines **ES5-JavaScript** & klassisches CSS direkt über HA-API | Ultraschnelle Bedienung, sehr schwache Tablets, minimaler Verbrauch | < 50 MB |
+| **Legacy-Dashboard (`legacy`, Standard)** | Reines **ES5-JavaScript** & klassisches CSS direkt über HA-API | Ultraschnelle Bedienung, sehr schwache Tablets, minimaler Verbrauch | ~30 MB (kein Chromium!) |
+| **1:1 Remote-Browser (`remote`, optional)** | Headless Chromium streamt adaptive JPEG-Frames + Touch-Weiterleitung | Echte Lovelace-Dashboards inkl. **aller HACS-/Custom-Cards** (Opt-in: `enable_remote_browser: true`) | ~250–350 MB (startet lazy, schaltet sich bei Idle ab) |
 
 ---
 
@@ -41,18 +41,17 @@ HA_URL=http://homeassistant.local:8123 HA_TOKEN=DEIN_TOKEN docker compose up -d 
 
 ## Einrichtung (3 Schritte)
 
-1. *(Empfohlen für automatisches Login im 1:1 Remote-Modus)* Erstelle in Home Assistant unter **Profil → Sicherheit → Langlebige Zugriffstoken** ein Token.
-2. Trage in den **Optionen** von LegacyDash `ha_token` ein (optional kannst du `default_mode` auf `remote` oder `legacy` setzen und `default_dashboard`, z. B. `/home` oder `/my-dashboard`, festlegen).
-3. **Starte** das Add-on und rufe auf deinem alten Tablet folgende Adresse auf:
+1. **Starte** das Add-on — der ultraleichte **Legacy-Modus** läuft standardmäßig sofort ohne Chromium (und im HA-Add-on automatisch über die Supervisor-API).
+2. *(Optional)* Nur wenn du den 1:1 Remote-Modus nutzen willst: Setze `enable_remote_browser: true`, erstelle unter **Profil → Sicherheit → Langlebige Zugriffstoken** ein Token und trage es unter `ha_token` ein.
+3. Rufe auf deinem alten Tablet folgende Adresse auf:
    ```text
    http://homeassistant.local:8099/
    ```
 
 ### Praktische URL-Shortcuts für deine Wandtablets
-- Standard: `http://homeassistant.local:8099/`
-- Direkt `Mein Dashboard` im 1:1 Remote-Modus: `http://homeassistant.local:8099/?mode=remote&path=/my-dashboard`
-- Direkt im ultraleichten Legacy-Modus: `http://homeassistant.local:8099/?mode=legacy`
-- Direkt `Übersicht` ohne Seitenleiste: `http://homeassistant.local:8099/?mode=remote&path=/home&kiosk=1`
+- Standard (ultraleichter **Legacy-Modus**): `http://homeassistant.local:8099/`
+- Direkt `Mein Dashboard` im 1:1 Remote-Modus *(nur bei `enable_remote_browser: true`)*: `http://homeassistant.local:8099/?mode=remote&path=/my-dashboard`
+- Direkt `Übersicht` ohne Seitenleiste *(nur bei `enable_remote_browser: true`)*: `http://homeassistant.local:8099/?mode=remote&path=/home&kiosk=1`
 
 ---
 

@@ -4,14 +4,15 @@ LegacyDash bringt moderne Home Assistant Dashboards zurück auf ältere iPads (i
 
 ## Zwei Modi in einer App
 
-1. **1:1 Remote-Browser (`remote`)** — Ein schlankes Headless-Chromium auf dem Home Assistant Server rendert deine **echten Dashboards** inklusive aller HACS- und Custom-Cards und streamt ressourcenschonende JPEG-Frames an das Tablet. Touch-Eingaben (Tap, Long-Press, Scroll, Drag für Slider) werden live zurückgeleitet.
-2. **Ultraleichtes Legacy-Dashboard (`legacy`)** — Eine komplett in **strict ES5** und klassischem CSS gebaute Weboberfläche (ohne ES6, ohne CSS Grid/Variablen, ohne externe CDNs). Sie kommuniziert direkt über die Home Assistant API und funktioniert selbst auf sehr schwachen Tablets mit kaum RAM.
+1. **Ultraleichtes Legacy-Dashboard (`legacy`, Standard)** — Eine komplett in **strict ES5** und klassischem CSS gebaute Weboberfläche (ohne ES6, ohne CSS Grid/Variablen, ohne externe CDNs). Sie kommuniziert direkt über die Home Assistant API (im Add-on automatisch über den Supervisor, auch ohne manuelles Token) und benötigt nur ~30 MB RAM.
+2. **1:1 Remote-Browser (`remote`, optional / standardmäßig deaktiviert)** — Ein Headless-Chromium auf dem Home Assistant Server rendert deine **echten Dashboards** inklusive aller HACS- und Custom-Cards und streamt JPEG-Frames an das Tablet. Um RAM zu sparen, ist dieser Modus standardmäßig aus und wird erst mit `enable_remote_browser: true` freigeschaltet.
 
 ## Konfiguration
 
 - **`ha_url`**: Interne URL deiner Instanz (im HA-Add-on standardmäßig `http://homeassistant:8123`).
-- **`ha_token`**: Optionales Langlebiges Zugriffstoken (Home Assistant Profil -> Sicherheit -> Langlebige Zugriffstoken). Im Remote-Modus sorgt es für sofortiges Auto-Login im Headless-Browser.
-- **`default_mode`**: `remote` oder `legacy`.
+- **`ha_token`**: Optionales Langlebiges Zugriffstoken (Home Assistant Profil -> Sicherheit -> Langlebige Zugriffstoken). Im Legacy-Modus als HA-Add-on geht es automatisch über das Supervisor-Token; im Remote-Modus sorgt `ha_token` für Auto-Login im Headless-Browser.
+- **`enable_remote_browser`**: Standardmäßig `false` (spart ~300+ MB RAM, `puppeteer-core` wird nicht geladen). Auf `true` setzen, um den 1:1 Remote-Modus zu nutzen.
+- **`default_mode`**: `legacy` (Standard) oder `remote` (wirkt nur bei `enable_remote_browser: true`).
 - **`default_dashboard`**: Z. B. `/home` oder `/my-dashboard`.
 - **`remote_max_sessions` / `remote_idle_timeout_minutes`**: Begrenzt den RAM-Verbrauch (Chromium startet erst bei Bedarf und beendet sich automatisch, wenn keine Remote-Sitzung mehr aktiv ist).
 - **`remote_block_admin_paths`**: Blockiert im Remote-Modus standardmäßig Admin-Pfade wie `/config`, `/developer-tools`, `/hassio`, `/profile` und `/onboarding`.

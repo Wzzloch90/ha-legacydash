@@ -11,8 +11,9 @@ const DEFAULTS = {
   haUrl: 'http://homeassistant:8123',
   haToken: '',
   supervisorToken: '',
-  defaultMode: 'remote',
+  defaultMode: 'legacy',
   defaultDashboard: '/home',
+  enableRemoteBrowser: false,
   remoteFps: 2,
   remoteQuality: 78,
   remoteScale: 1.0,
@@ -140,8 +141,13 @@ function loadConfig(overrides = {}) {
     haApiUrl = normalizeBaseUrl(overrides.haApiUrl);
   }
 
+  const enableRemoteBrowser = parseBool(
+    pick('enableRemoteBrowser', 'ENABLE_REMOTE_BROWSER', 'enable_remote_browser', DEFAULTS.enableRemoteBrowser),
+    DEFAULTS.enableRemoteBrowser
+  );
   const rawMode = String(pick('defaultMode', 'DEFAULT_MODE', 'default_mode', DEFAULTS.defaultMode)).toLowerCase();
-  const defaultMode = rawMode === 'legacy' ? 'legacy' : 'remote';
+  const requestedMode = rawMode === 'remote' ? 'remote' : 'legacy';
+  const defaultMode = enableRemoteBrowser ? requestedMode : 'legacy';
   const defaultDashboard = sanitizeDashboardPath(
     pick('defaultDashboard', 'DEFAULT_DASHBOARD', 'default_dashboard', DEFAULTS.defaultDashboard),
     '/home'
@@ -176,6 +182,7 @@ function loadConfig(overrides = {}) {
     supervisorToken,
     defaultMode,
     defaultDashboard,
+    enableRemoteBrowser,
     remoteFps: parseNum(pick('remoteFps', 'REMOTE_FPS', 'remote_fps', DEFAULTS.remoteFps), DEFAULTS.remoteFps, 1, 10, true),
     remoteQuality: parseNum(pick('remoteQuality', 'REMOTE_QUALITY', 'remote_quality', DEFAULTS.remoteQuality), DEFAULTS.remoteQuality, 30, 95, true),
     remoteScale: parseNum(pick('remoteScale', 'REMOTE_SCALE', 'remote_scale', DEFAULTS.remoteScale), DEFAULTS.remoteScale, 0.5, 2.0, false),

@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.2
+- **RAM-Schonmodus als Standard:** Chromium und der 1:1 Remote-Browser-Modus sind standardmäßig deaktiviert (`enable_remote_browser: false`, `default_mode: "legacy"`). `puppeteer-core` wird erst bei aktivem Remote-Modus lazy geladen.
+- **Supervisor-WebSocket-URL korrigiert:** Im Add-on-Betrieb verbindet sich LegacyDash jetzt korrekt mit `ws://supervisor/core/websocket`, sodass Dashboards und Räume im Legacy-Modus automatisch ohne manuelles Token geladen werden.
+- **Sicherheit:** Alle `/api/remote/*`-Endpunkte liefern HTTP `403`, solange `enable_remote_browser` nicht explizit aktiviert ist.
+
 ## 1.0.1
 - Docker-Build für die Alpine-basierte Home Assistant Supervisor Base-Image (`ghcr.io/home-assistant/base:latest`) korrigiert (`apk add` statt `apt-get`, inkl. Symlink für `/usr/bin/chromium`).
 - `puppeteer-core` v26 Option auf `headless: true` aktualisiert.

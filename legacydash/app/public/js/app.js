@@ -6,7 +6,8 @@
 
   var appState = {
     config: null,
-    mode: 'remote',
+    remoteEnabled: false,
+    mode: 'legacy',
     dashboards: [],
     currentPath: '/home',
     remoteCtrl: null,
@@ -34,7 +35,9 @@
   }
 
   function updateToolbarMode() {
-    var isRemote = appState.mode === 'remote';
+    var isRemote = appState.remoteEnabled && appState.mode === 'remote';
+    LD.toggleClass(LD.byId('btn-mode-remote'), 'hidden', !appState.remoteEnabled);
+    LD.toggleClass(LD.byId('btn-dashboards'), 'hidden', !appState.remoteEnabled);
     LD.toggleClass(LD.byId('btn-mode-remote'), 'active', isRemote);
     LD.toggleClass(LD.byId('btn-mode-legacy'), 'active', !isRemote);
     var remoteOnly = document.querySelectorAll('.remote-only');
@@ -62,7 +65,7 @@
   }
 
   function switchMode(newMode, dashPath) {
-    var targetMode = newMode === 'legacy' ? 'legacy' : 'remote';
+    var targetMode = (appState.remoteEnabled && newMode === 'remote') ? 'remote' : 'legacy';
     appState.mode = targetMode;
     if (dashPath) appState.currentPath = dashPath;
     LD.storeSet('legacydash_mode', targetMode);
@@ -92,19 +95,24 @@
     var urlPath = LD.getQueryParam('path');
     var urlKiosk = LD.getQueryParam('kiosk');
 
+    appState.remoteEnabled = Boolean(cfg.remoteEnabled);
     appState.currentPath = urlPath || cfg.defaultDashboard || '/home';
     appState.dashboards = LD.isArray(cfg.dashboards) ? cfg.dashboards.slice(0) : [];
     renderDashboardList();
 
     var hideSidebar = urlKiosk === '1' ? true : Boolean(cfg.remoteHideSidebar);
 
-    appState.remoteCtrl = new LD.RemoteController({
-      defaultDashboard: appState.currentPath,
-      hideSidebar: hideSidebar,
-      onKioskChange: function (hidden) {
-        LD.toggleClass(LD.byId('btn-kiosk'), 'active', Boolean(hidden));
-      }
-    });
+    if (appState.remoteEnabled) {
+      appState.remoteCtrl = new LD.RemoteController({
+        defaultDashboard: appState.currentPath,
+        hideSidebar: hideSidebar,
+        onKioskChange: function (hidden) {
+          LD.toggleClass(LD.byId('btn-kiosk'), 'active', Boolean(hidden));
+        }
+      });
+    } else {
+      appState.remoteCtrl = null;
+    }
 
     appState.legacyCtrl = new LD.LegacyController({
       refreshSeconds: cfg.legacyRefreshSeconds || 5,
@@ -118,7 +126,8 @@
 
     LD.toggleClass(LD.byId('btn-kiosk'), 'active', hideSidebar);
 
-    var initialMode = urlMode || LD.storeGet('legacydash_mode', '') || cfg.defaultMode || 'remote';
+    var requestedMode = urlMode || LD.storeGet('legacydash_mode', '') || cfg.defaultMode || 'legacy';
+    var initialMode = appState.remoteEnabled ? requestedMode : 'legacy';
     switchMode(initialMode, appState.currentPath);
 
     if (initialMode === 'remote') {

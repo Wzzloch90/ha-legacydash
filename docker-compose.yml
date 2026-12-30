@@ -11,7 +11,8 @@ services:
     environment:
       - HA_URL=${HA_URL:-http://homeassistant.local:8123}
       - HA_TOKEN=${HA_TOKEN:-}
-      - DEFAULT_MODE=${DEFAULT_MODE:-remote}
+      - DEFAULT_MODE=${DEFAULT_MODE:-legacy}
+      - ENABLE_REMOTE_BROWSER=${ENABLE_REMOTE_BROWSER:-false}
       - DEFAULT_DASHBOARD=${DEFAULT_DASHBOARD:-/home}
       - REMOTE_FPS=${REMOTE_FPS:-2}
       - REMOTE_QUALITY=${REMOTE_QUALITY:-78}

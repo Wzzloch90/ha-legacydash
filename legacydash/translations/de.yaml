@@ -7,10 +7,13 @@ configuration:
     description: "Empfohlen für automatisches Login im 1:1 Remote-Browser-Modus und außerhalb von Supervisor-Auth. Erstellbar unter Profil -> Sicherheit -> Langlebige Zugriffstoken."
   default_mode:
     name: Standardmodus
-    description: "remote = 1:1 Original-Dashboards via Headless Chromium, legacy = ultraleichtes ES5-Dashboard direkt über die Home Assistant API."
+    description: "legacy = ultraleichtes ES5-Dashboard direkt über die Home Assistant API (Standard, sehr wenig RAM). remote = 1:1 Original-Dashboards via Headless Chromium (erfordert enable_remote_browser: true)."
   default_dashboard:
     name: Standard-Dashboard-Pfad
     description: "Relativer Pfad, der beim Start geöffnet wird (z. B. /home oder /lovelace/0)."
+  enable_remote_browser:
+    name: 1:1 Remote-Browser aktivieren (Chromium)
+    description: "Standardmäßig AUS, um RAM zu sparen (~30 MB statt ~300+ MB). Nur aktivieren, wenn du 1:1 Original-Dashboards inkl. Custom Cards streamen möchtest."
   remote_fps:
     name: Remote-Bildrate (FPS)
     description: "Ziel-Framerate im Leerlauf für den 1:1 Remote-Browser-Modus (1 bis 10). Nach Touch-Eingaben wird kurzzeitig schneller aktualisiert."
