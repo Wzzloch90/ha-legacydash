@@ -697,6 +697,9 @@ test('respect_user_visibility filters dashboards/views/cards per user and suppor
         } else if (body.username === 'bob' && body.password === 'secret-bob') {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ type: 'create_entry', result: 'code-bob' }));
+        } else if (body.username === 'mfauser') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ type: 'form', step_id: 'mfa', errors: {} }));
         } else {
           res.writeHead(200, { 'Content-Type': 'application/json' });
           res.end(JSON.stringify({ type: 'form', errors: { base: 'invalid_auth' } }));
@@ -841,14 +844,22 @@ test('respect_user_visibility filters dashboards/views/cards per user and suppor
   const baseUrl = `http://127.0.0.1:${server.address().port}`;
 
   try {
-    // 1. Unauthenticated direct request -> loginRequired: true & HTTP 401 on legacy API
+    // 1. Unauthenticated direct request -> loginRequired: true & HTTP 401 on legacy API + no-store cache headers
     const cfgNoUser = await httpRequest(baseUrl, 'GET', '/api/config');
     assert.equal(cfgNoUser.status, 200);
+    assert.ok(
+      String(cfgNoUser.headers['cache-control'] || '').includes('no-store'),
+      'API responses must include Cache-Control: no-store'
+    );
     assert.equal(cfgNoUser.json.respectUserVisibility, true);
     assert.equal(cfgNoUser.json.loginRequired, true);
 
     const blockedNoUser = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards');
     assert.equal(blockedNoUser.status, 401);
+    assert.ok(
+      String(blockedNoUser.headers['cache-control'] || '').includes('no-store'),
+      'Legacy API responses must include Cache-Control: no-store'
+    );
     assert.equal(blockedNoUser.json.loginRequired, true);
 
     // 2. Spoofed X-Remote-User-Id from untrusted IP (127.0.0.1) MUST be ignored -> 401
@@ -864,6 +875,13 @@ test('respect_user_visibility filters dashboards/views/cards per user and suppor
       password: 'wrong',
     });
     assert.equal(badLogin.status, 401);
+
+    const mfaLogin = await httpRequest(baseUrl, 'POST', '/api/auth/login', {
+      username: 'mfauser',
+      password: 'any',
+    });
+    assert.equal(mfaLogin.status, 403, 'MFA step should return HTTP 403');
+    assert.ok(String(mfaLogin.json.error || '').includes('MFA'), 'Expected descriptive MFA error');
 
     const aliceLogin = await httpRequest(baseUrl, 'POST', '/api/auth/login', {
       username: 'alice',

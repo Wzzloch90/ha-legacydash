@@ -3,6 +3,19 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.1] - 2026-12-30
+
+### Fixed
+- Disabled HTTP caching (`ETag: false`, `Cache-Control: no-store, no-cache, must-revalidate, private`) on all `/api/*` endpoints and appended cache-busting timestamps to `GET` XHR calls to prevent iOS 9–12 Safari from serving stale `/api/config` responses after login.
+- Replaced CSP-incompatible `action="javascript:void(0)"` attributes on `#pin-form`, `#login-form`, and `#keyboard-form` with `method="post" action="#"`.
+- Removed `SameSite=Lax` from `Set-Cookie` headers to avoid iOS 12 WebKit cookie persistence issues (CSRF protection remains enforced via Same-Origin `Origin` header validation).
+- Added explicit user feedback when authentication succeeds but the session cookie is rejected by the browser.
+- Bound click and submit handlers with an in-flight guard and loading label on the login form.
+- Handled Home Assistant `step_id: "mfa"` responses explicitly (`HTTP 403`) and accepted both `result` and `code` fields for the authorization code.
+
+### Changed
+- Added non-sensitive server log diagnostics (`status`, `type`, `step_id`, `errors`) when Home Assistant login flow steps fail.
+
 ## [1.2.0] - 2026-12-30
 
 ### Added

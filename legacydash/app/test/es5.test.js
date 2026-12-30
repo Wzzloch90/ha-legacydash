@@ -56,6 +56,7 @@ test('index.html has no external CDN URLs and uses relative asset paths', () => 
   const html = fs.readFileSync(HTML_PATH, 'utf8');
   assert.equal(/https?:\/\//i.test(html), false, 'index.html must not contain external http(s) URLs');
   assert.equal(/(href|src)="\/(?!\/)/i.test(html), false, 'index.html asset paths must be relative for HA Ingress');
+  assert.equal(/action="javascript:/i.test(html), false, 'index.html must not use javascript: form actions blocked by CSP');
   assert.ok(html.includes('apple-mobile-web-app-capable'), 'Missing iOS web app meta tag');
   assert.ok(html.includes('mobile-web-app-capable'), 'Missing Android web app meta tag');
 });

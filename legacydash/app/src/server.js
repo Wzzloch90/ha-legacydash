@@ -104,6 +104,7 @@ function createApp(options = {}) {
 
   const app = express();
   app.disable('x-powered-by');
+  app.set('etag', false);
 
   // Security headers on all responses
   app.use((req, res, next) => {
@@ -118,6 +119,14 @@ function createApp(options = {}) {
   });
 
   app.use(express.json({ limit: '256kb' }));
+
+  // Disable caching on all API responses (prevents iOS 9-12 Safari XHR GET caching)
+  app.use('/api', (req, res, next) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, private');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+    next();
+  });
 
   // Same-Origin CSRF guard for state-changing API requests
   app.use('/api', (req, res, next) => {
@@ -209,8 +218,8 @@ function createApp(options = {}) {
         },
       });
     } catch (err) {
-      if (err.statusCode === 401) {
-        return res.status(401).json({ error: 'Benutzername oder Passwort falsch.' });
+      if (err.statusCode === 400 || err.statusCode === 401 || err.statusCode === 403) {
+        return res.status(err.statusCode).json({ error: err.message });
       }
       console.warn('[server] /api/auth/login error:', err.message);
       return res.status(502).json({ error: 'Anmeldung bei Home Assistant fehlgeschlagen.' });

@@ -145,6 +145,7 @@
   }
 
   var loginFormBound = false;
+  var loginInFlight = false;
 
   function updateUserBadge(user) {
     var badge = LD.byId('legacy-user-badge');
@@ -163,7 +164,7 @@
     }
   }
 
-  function showLoginOverlay() {
+  function showLoginOverlay(errorMsg) {
     var overlay = LD.byId('login-overlay');
     if (!overlay) return;
     LD.removeClass(overlay, 'hidden');
@@ -173,21 +174,37 @@
     var passInput = LD.byId('login-password');
     var submitBtn = LD.byId('login-submit');
 
+    if (errorMsg && errEl) {
+      errEl.innerHTML = LD.escapeHtml(errorMsg);
+      LD.removeClass(errEl, 'hidden');
+    }
+
     if (loginFormBound) return;
     loginFormBound = true;
 
-    LD.on(form, 'submit', function (e) {
-      if (e.preventDefault) e.preventDefault();
+    function handleLoginSubmit(e) {
+      if (e && e.preventDefault) e.preventDefault();
+      if (e) e.returnValue = false;
+      if (loginInFlight) return false;
       var username = userInput.value || '';
       var password = passInput.value || '';
       if (!username || !password) {
         errEl.innerHTML = 'Bitte Benutzername und Passwort eingeben.';
         LD.removeClass(errEl, 'hidden');
-        return;
+        return false;
       }
-      if (submitBtn) submitBtn.disabled = true;
+      loginInFlight = true;
+      if (submitBtn) {
+        submitBtn.disabled = true;
+        submitBtn.innerHTML = 'Anmelden...';
+      }
+      LD.addClass(errEl, 'hidden');
       LD.xhrPost('api/auth/login', { username: username, password: password }, function (err, data) {
-        if (submitBtn) submitBtn.disabled = false;
+        loginInFlight = false;
+        if (submitBtn) {
+          submitBtn.disabled = false;
+          submitBtn.innerHTML = 'Anmelden';
+        }
         if (err || !data || !data.ok) {
           errEl.innerHTML = LD.escapeHtml(err ? err.message : 'Anmeldung fehlgeschlagen.');
           LD.removeClass(errEl, 'hidden');
@@ -197,9 +214,13 @@
         LD.addClass(errEl, 'hidden');
         LD.addClass(overlay, 'hidden');
         passInput.value = '';
-        bootstrap();
+        bootstrap(true);
       }, 15000);
-    });
+      return false;
+    }
+
+    LD.on(form, 'submit', handleLoginSubmit);
+    LD.on(submitBtn, 'click', handleLoginSubmit);
   }
 
   var pinFormBound = false;
@@ -368,10 +389,10 @@
     }
   }
 
-  function bootstrap() {
+  function bootstrap(fromLogin) {
     LD.xhrGet('api/config', function (err, cfg) {
       if (err || !cfg) {
-        setTimeout(bootstrap, 2500);
+        setTimeout(function () { bootstrap(false); }, 2500);
         return;
       }
       appState.config = cfg;
@@ -380,7 +401,13 @@
         return;
       }
       if (cfg.loginRequired) {
-        showLoginOverlay();
+        if (fromLogin) {
+          showLoginOverlay(
+            'Anmeldung erfolgreich, aber das Sitzungs-Cookie wurde vom Browser nicht gespeichert. Bitte Cookies für diese Seite erlauben.'
+          );
+        } else {
+          showLoginOverlay();
+        }
         return;
       }
       startControllers();

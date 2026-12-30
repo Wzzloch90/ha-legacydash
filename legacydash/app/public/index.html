@@ -20,7 +20,7 @@
       <div class="pin-logo">&#9638;</div>
       <h1 class="pin-title">LegacyDash</h1>
       <p class="pin-subtitle">Bitte Kiosk-PIN eingeben</p>
-      <form id="pin-form" action="javascript:void(0)">
+      <form id="pin-form" method="post" action="#">
         <input id="pin-input" class="text-input pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
         <button id="pin-submit" class="btn btn-primary btn-block" type="submit">Entsperren</button>
       </form>
@@ -34,7 +34,7 @@
       <div class="pin-logo">&#128100;</div>
       <h1 class="pin-title">Home Assistant</h1>
       <p class="pin-subtitle">Melde dich mit deinem Home-Assistant-Benutzer an, um genau deine Dashboards zu sehen.</p>
-      <form id="login-form" action="javascript:void(0)">
+      <form id="login-form" method="post" action="#">
         <input id="login-username" class="text-input" type="text" autocomplete="username" placeholder="Benutzername">
         <input id="login-password" class="text-input" type="password" autocomplete="current-password" placeholder="Passwort">
         <button id="login-submit" class="btn btn-primary btn-block" type="submit">Anmelden</button>
@@ -122,7 +122,7 @@
         <span class="modal-title">Text an Dashboard senden</span>
         <button class="modal-close" data-close-modal="modal-keyboard" type="button">&times;</button>
       </div>
-      <form id="keyboard-form" action="javascript:void(0)">
+      <form id="keyboard-form" method="post" action="#">
         <input id="keyboard-input" class="text-input" type="text" autocomplete="off" placeholder="Text eingeben...">
         <div class="modal-actions">
           <button id="kb-send" class="btn btn-primary" type="submit">Senden</button>

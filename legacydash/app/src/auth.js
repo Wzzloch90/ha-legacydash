@@ -100,9 +100,10 @@ function createPinAuth(config) {
     }
     attempts.delete(ip);
     const token = signToken();
+    // Omit SameSite attribute for iOS 12 WebKit compatibility; CSRF is enforced via Origin header checks.
     res.setHeader(
       'Set-Cookie',
-      `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=2592000`
+      `${COOKIE_NAME}=${encodeURIComponent(token)}; Path=/; HttpOnly; Max-Age=2592000`
     );
     return res.json({ ok: true });
   }

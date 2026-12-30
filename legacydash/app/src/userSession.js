@@ -213,6 +213,9 @@ class UserSessionManager {
       ignoreTls
     );
     if (initRes.status < 200 || initRes.status >= 300 || !initRes.json || !initRes.json.flow_id) {
+      console.warn(
+        `[userSession] Login flow init failed: status=${initRes.status} type=${initRes.json && initRes.json.type}`
+      );
       const err = new Error('Home Assistant Login-Flow konnte nicht gestartet werden.');
       err.statusCode = 502;
       throw err;
@@ -230,13 +233,23 @@ class UserSessionManager {
       { 'Content-Type': 'application/json' },
       ignoreTls
     );
-    if (!stepRes.json || stepRes.json.type !== 'create_entry' || !stepRes.json.result) {
+    if (stepRes.json && stepRes.json.step_id === 'mfa') {
+      console.warn('[userSession] Login rejected: MFA step required');
+      const err = new Error(
+        'Zwei-Faktor-Authentifizierung (MFA) wird im Legacy-Login nicht unterstützt. Bitte ein lokales Konto ohne MFA verwenden.'
+      );
+      err.statusCode = 403;
+      throw err;
+    }
+    const authCode = stepRes.json && (stepRes.json.result || stepRes.json.code);
+    if (!stepRes.json || stepRes.json.type !== 'create_entry' || !authCode) {
+      console.warn(
+        `[userSession] Login step failed: status=${stepRes.status} type=${stepRes.json && stepRes.json.type} step_id=${stepRes.json && stepRes.json.step_id} errors=${JSON.stringify((stepRes.json && stepRes.json.errors) || {})}`
+      );
       const err = new Error('Benutzername oder Passwort falsch.');
       err.statusCode = 401;
       throw err;
     }
-
-    const authCode = stepRes.json.result;
 
     // Step 3: Exchange authorization code for tokens
     const formBody =
@@ -332,16 +345,17 @@ class UserSessionManager {
 
   setCookieHeader(res, sessionId) {
     const signed = this._signSessionId(sessionId);
+    // Omit SameSite attribute for iOS 12 WebKit compatibility; CSRF is enforced via Origin header checks.
     res.setHeader(
       'Set-Cookie',
-      `${USER_COOKIE_NAME}=${encodeURIComponent(signed)}; Path=/; HttpOnly; SameSite=Lax; Max-Age=${COOKIE_MAX_AGE_SEC}`
+      `${USER_COOKIE_NAME}=${encodeURIComponent(signed)}; Path=/; HttpOnly; Max-Age=${COOKIE_MAX_AGE_SEC}`
     );
   }
 
   clearCookieHeader(res) {
     res.setHeader(
       'Set-Cookie',
-      `${USER_COOKIE_NAME}=; Path=/; HttpOnly; SameSite=Lax; Max-Age=0`
+      `${USER_COOKIE_NAME}=; Path=/; HttpOnly; Max-Age=0`
     );
   }
 

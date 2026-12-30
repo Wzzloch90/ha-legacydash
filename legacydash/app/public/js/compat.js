@@ -137,11 +137,22 @@
       callback(err, data, status);
     }
 
+    var url = LD.apiUrl(relPath);
+    if (method === 'GET') {
+      url += (url.indexOf('?') === -1 ? '?_t=' : '&_t=') + (new Date().getTime());
+    }
+
     try {
-      xhr.open(method, LD.apiUrl(relPath), true);
+      xhr.open(method, url, true);
     } catch (e) {
       finish(e, null, 0);
       return null;
+    }
+
+    try {
+      xhr.withCredentials = true;
+    } catch (e) {
+      /* ignore on older browsers */
     }
 
     xhr.timeout = timeoutMs || 12000;
