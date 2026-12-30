@@ -3,6 +3,11 @@
 All notable changes to this project are documented in this file.
 The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) and [Semantic Versioning](https://semver.org/).
 
+## [1.2.2] - 2026-12-30
+
+### Fixed
+- Routed REST API requests carrying a user OAuth `tokenOverride` (direct port `8099` login sessions) directly to `haBrowserUrl` instead of the Supervisor proxy (`http://supervisor/core`), resolving `HTTP 401 on /api/states` after login in add-on mode.
+
 ## [1.2.1] - 2026-12-30
 
 ### Fixed

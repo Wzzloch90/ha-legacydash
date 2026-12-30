@@ -534,9 +534,13 @@ test('default RAM-saving mode disables Chromium and remote endpoints while Legac
 
 test('HaClient URL builders handle Supervisor proxy and standard HA URLs', () => {
   const { HaClient } = require('../src/haClient');
-  const supClient = new HaClient({ haApiUrl: 'http://supervisor/core' });
+  const supClient = new HaClient({
+    haApiUrl: 'http://supervisor/core',
+    haBrowserUrl: 'http://homeassistant:8123',
+  });
   assert.equal(supClient._buildWsUrl(), 'ws://supervisor/core/websocket');
-  assert.equal(supClient._buildApiUrl('/api/states').toString(), 'http://supervisor/core/api/states');
+  assert.equal(supClient._buildApiUrl('/api/states', false).toString(), 'http://supervisor/core/api/states');
+  assert.equal(supClient._buildApiUrl('/api/states', true).toString(), 'http://homeassistant:8123/api/states');
   assert.equal(
     supClient._buildApiUrl('/api/services/light/toggle').toString(),
     'http://supervisor/core/api/services/light/toggle'

@@ -316,8 +316,11 @@ class HaClient {
     return headers;
   }
 
-  _buildApiUrl(apiPath) {
-    const cleanBase = `${String(this.config.haApiUrl || '').replace(/\/+$/, '')}/`;
+  _buildApiUrl(apiPath, useDirectHaUrl = false) {
+    const baseUrl = useDirectHaUrl
+      ? (this.config.haBrowserUrl || this.config.haUrl || this.config.haApiUrl)
+      : this.config.haApiUrl;
+    const cleanBase = `${String(baseUrl || '').replace(/\/+$/, '')}/`;
     const cleanRel = String(apiPath || '').replace(/^\/+/, '');
     return new URL(cleanRel, cleanBase);
   }
@@ -326,7 +329,8 @@ class HaClient {
     return new Promise((resolve, reject) => {
       let target;
       try {
-        target = this._buildApiUrl(apiPath);
+        // User OAuth tokens must be sent directly to Home Assistant Core, not the Supervisor proxy.
+        target = this._buildApiUrl(apiPath, Boolean(tokenOverride));
       } catch (err) {
         return reject(new Error(`Invalid Home Assistant API URL: ${err.message}`));
       }
