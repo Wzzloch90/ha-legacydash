@@ -1,0 +1,25 @@
+services:
+  legacydash:
+    build:
+      context: ./legacydash
+    container_name: legacydash
+    restart: unless-stopped
+    ports:
+      - "8099:8099"
+    volumes:
+      - ./data:/data
+    environment:
+      - HA_URL=${HA_URL:-http://homeassistant.local:8123}
+      - HA_TOKEN=${HA_TOKEN:-}
+      - DEFAULT_MODE=${DEFAULT_MODE:-remote}
+      - DEFAULT_DASHBOARD=${DEFAULT_DASHBOARD:-/home}
+      - REMOTE_FPS=${REMOTE_FPS:-2}
+      - REMOTE_QUALITY=${REMOTE_QUALITY:-78}
+      - REMOTE_SCALE=${REMOTE_SCALE:-1.0}
+      - REMOTE_IDLE_TIMEOUT_MINUTES=${REMOTE_IDLE_TIMEOUT_MINUTES:-15}
+      - REMOTE_MAX_SESSIONS=${REMOTE_MAX_SESSIONS:-3}
+      - REMOTE_HIDE_SIDEBAR=${REMOTE_HIDE_SIDEBAR:-false}
+      - KIOSK_PIN=${KIOSK_PIN:-}
+      - LEGACY_REFRESH_SECONDS=${LEGACY_REFRESH_SECONDS:-5}
+      - IGNORE_TLS_ERRORS=${IGNORE_TLS_ERRORS:-true}
+    shm_size: "256mb"

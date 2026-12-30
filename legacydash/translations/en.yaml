@@ -1,0 +1,46 @@
+configuration:
+  ha_url:
+    name: Home Assistant URL
+    description: "Internal base URL of your Home Assistant instance (defaults to http://homeassistant:8123 inside the add-on)."
+  ha_token:
+    name: Long-Lived Access Token (Optional)
+    description: "Recommended for automatic login in 1:1 Remote Browser mode and standalone Docker setups. Create under Profile -> Security -> Long-Lived Access Tokens."
+  default_mode:
+    name: Default Mode
+    description: "remote = 1:1 original dashboards via Headless Chromium, legacy = ultra-lightweight ES5 dashboard directly over the Home Assistant API."
+  default_dashboard:
+    name: Default Dashboard Path
+    description: "Relative path opened on launch (e.g. /home or /lovelace/0)."
+  remote_fps:
+    name: Remote Frame Rate (FPS)
+    description: "Idle target frame rate for 1:1 Remote Browser mode (1 to 10). Temporarily bursts faster after user input."
+  remote_quality:
+    name: JPEG Quality
+    description: "JPEG quality for streamed frames in Remote mode (30 to 95)."
+  remote_scale:
+    name: Scale Factor
+    description: "Device pixel scale factor in Remote Browser (0.5 to 2.0). Lower values reduce RAM and bandwidth."
+  remote_idle_timeout_minutes:
+    name: Idle Timeout (Minutes)
+    description: "Closes inactive remote browser sessions after this duration to free RAM (0 = never close)."
+  remote_max_sessions:
+    name: Max Remote Sessions
+    description: "Maximum simultaneous Chromium tabs (oldest inactive session is evicted when exceeded)."
+  remote_hide_sidebar:
+    name: Hide Sidebar (Kiosk)
+    description: "Hides the Home Assistant sidebar and header by default in Remote mode."
+  remote_block_admin_paths:
+    name: Block Admin Paths in Remote Mode
+    description: "Blocks navigation to /config, /developer-tools, /hassio, /profile, and /onboarding in Remote Browser mode (strongly recommended)."
+  kiosk_pin:
+    name: Kiosk PIN (Optional)
+    description: "Protects direct port 8099 access with a PIN. Leave empty for instant passwordless LAN wallboard access."
+  legacy_refresh_seconds:
+    name: Legacy Refresh Interval (Seconds)
+    description: "Polling interval for the ultra-lightweight ES5 dashboard (2 to 60 seconds)."
+  ignore_tls_errors:
+    name: Ignore TLS Certificate Errors
+    description: "Allows self-signed certificates for internal connections between LegacyDash and Home Assistant."
+  dashboards:
+    name: Custom Dashboard Shortcuts
+    description: "Optional curated list of dashboards (name, path, optional mode). Leave empty to auto-discover from Home Assistant."

@@ -1,0 +1,166 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="X-UA-Compatible" content="IE=edge">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="LegacyDash">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="theme-color" content="#0f1722">
+  <title>LegacyDash — Home Assistant</title>
+  <link rel="stylesheet" href="css/style.css">
+</head>
+<body class="theme-dark">
+
+  <!-- PIN Overlay -->
+  <div id="pin-overlay" class="overlay hidden">
+    <div class="pin-card">
+      <div class="pin-logo">&#9638;</div>
+      <h1 class="pin-title">LegacyDash</h1>
+      <p class="pin-subtitle">Bitte Kiosk-PIN eingeben</p>
+      <form id="pin-form" action="javascript:void(0)">
+        <input id="pin-input" class="text-input pin-input" type="password" inputmode="numeric" autocomplete="off" placeholder="PIN">
+        <button id="pin-submit" class="btn btn-primary btn-block" type="submit">Entsperren</button>
+      </form>
+      <div id="pin-error" class="pin-error hidden"></div>
+    </div>
+  </div>
+
+  <!-- Floating Toolbar Toggle Chip -->
+  <button id="toolbar-fab" class="toolbar-fab" type="button" title="Steuerleiste anzeigen/ausblenden">&#9776;</button>
+
+  <!-- Collapsible Mini Toolbar -->
+  <div id="mini-toolbar" class="mini-toolbar hidden">
+    <div class="toolbar-inner">
+      <div class="toolbar-group">
+        <button id="btn-mode-remote" class="tb-btn" type="button">1:1 Remote</button>
+        <button id="btn-mode-legacy" class="tb-btn" type="button">Legacy</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btn-dashboards" class="tb-btn" type="button">Dashboards &#9662;</button>
+        <button id="btn-back" class="tb-btn remote-only" type="button" title="Zurück">&#8592;</button>
+        <button id="btn-reload" class="tb-btn" type="button" title="Neu laden">&#8635;</button>
+      </div>
+      <div class="toolbar-group remote-only">
+        <button id="btn-gesture-mode" class="tb-btn" type="button" title="Scroll / Drag umschalten">Scroll</button>
+        <button id="btn-keyboard" class="tb-btn" type="button" title="Text eingeben">Tastatur</button>
+        <button id="btn-kiosk" class="tb-btn" type="button" title="HA-Seitenleiste ein/aus">Kiosk</button>
+      </div>
+      <div class="toolbar-group">
+        <button id="btn-theme" class="tb-btn" type="button" title="Hell/Dunkel">&#9788;</button>
+        <button id="btn-toolbar-close" class="tb-btn tb-btn-close" type="button" title="Leiste schließen">&times;</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Mode 1: Remote Browser Viewport -->
+  <div id="remote-view" class="view-pane hidden">
+    <div id="remote-stage" class="remote-stage">
+      <img id="remote-img-a" class="remote-frame" alt="Dashboard">
+      <img id="remote-img-b" class="remote-frame hidden-frame" alt="Dashboard">
+      <div id="remote-interaction-layer" class="remote-interaction-layer"></div>
+      <div id="tap-ripple" class="tap-ripple hidden"></div>
+    </div>
+    <div id="remote-status" class="status-banner hidden"></div>
+  </div>
+
+  <!-- Mode 2: Strict ES5 Legacy Dashboard -->
+  <div id="legacy-view" class="view-pane hidden">
+    <div class="legacy-header">
+      <div class="legacy-header-left">
+        <div id="legacy-clock" class="legacy-clock">--:--</div>
+        <div id="legacy-date" class="legacy-date">&nbsp;</div>
+      </div>
+      <div class="legacy-header-right">
+        <span id="legacy-conn-badge" class="conn-badge conn-ok">Verbunden</span>
+      </div>
+    </div>
+    <div id="legacy-tabs" class="legacy-tabs"></div>
+    <div id="legacy-banner" class="legacy-banner hidden"></div>
+    <div id="legacy-content" class="legacy-content">
+      <div class="empty-state">Lade Home Assistant...</div>
+    </div>
+  </div>
+
+  <!-- Modal: Dashboard Picker -->
+  <div id="modal-dashboards" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">Dashboard wählen</span>
+        <button class="modal-close" data-close-modal="modal-dashboards" type="button">&times;</button>
+      </div>
+      <div id="dashboards-list" class="modal-list"></div>
+    </div>
+  </div>
+
+  <!-- Modal: Remote Keyboard -->
+  <div id="modal-keyboard" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span class="modal-title">Text an Dashboard senden</span>
+        <button class="modal-close" data-close-modal="modal-keyboard" type="button">&times;</button>
+      </div>
+      <form id="keyboard-form" action="javascript:void(0)">
+        <input id="keyboard-input" class="text-input" type="text" autocomplete="off" placeholder="Text eingeben...">
+        <div class="modal-actions">
+          <button id="kb-send" class="btn btn-primary" type="submit">Senden</button>
+          <button id="kb-send-enter" class="btn btn-secondary" type="button">Senden + Enter</button>
+        </div>
+        <div class="modal-key-row">
+          <button class="btn btn-small" data-send-key="Enter" type="button">Enter</button>
+          <button class="btn btn-small" data-send-key="Backspace" type="button">Löschen</button>
+          <button class="btn btn-small" data-send-key="Tab" type="button">Tab</button>
+          <button class="btn btn-small" data-send-key="Escape" type="button">Esc</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Light Control (Legacy Mode) -->
+  <div id="modal-light" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="light-modal-title" class="modal-title">Licht</span>
+        <button class="modal-close" data-close-modal="modal-light" type="button">&times;</button>
+      </div>
+      <div id="light-modal-state" class="modal-subtitle">Aus</div>
+      <div class="brightness-row">
+        <button id="light-minus" class="btn btn-secondary btn-lg" type="button">-10%</button>
+        <button id="light-toggle-btn" class="btn btn-primary btn-lg" type="button">Ein / Aus</button>
+        <button id="light-plus" class="btn btn-secondary btn-lg" type="button">+10%</button>
+      </div>
+      <div class="preset-row">
+        <button class="btn btn-small" data-brightness="0" type="button">Aus</button>
+        <button class="btn btn-small" data-brightness="25" type="button">25%</button>
+        <button class="btn btn-small" data-brightness="50" type="button">50%</button>
+        <button class="btn btn-small" data-brightness="75" type="button">75%</button>
+        <button class="btn btn-small" data-brightness="100" type="button">100%</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Climate Control (Legacy Mode) -->
+  <div id="modal-climate" class="modal-backdrop hidden">
+    <div class="modal-card">
+      <div class="modal-header">
+        <span id="climate-modal-title" class="modal-title">Klima</span>
+        <button class="modal-close" data-close-modal="modal-climate" type="button">&times;</button>
+      </div>
+      <div id="climate-modal-current" class="modal-subtitle">Aktuell: -- °C</div>
+      <div class="climate-temp-row">
+        <button id="climate-minus" class="btn btn-secondary btn-lg" type="button">-0,5°</button>
+        <span id="climate-target-val" class="climate-target-val">--°</span>
+        <button id="climate-plus" class="btn btn-secondary btn-lg" type="button">+0,5°</button>
+      </div>
+      <div id="climate-modes" class="preset-row"></div>
+    </div>
+  </div>
+
+  <script src="js/compat.js"></script>
+  <script src="js/remote.js"></script>
+  <script src="js/legacy.js"></script>
+  <script src="js/app.js"></script>
+</body>
+</html>

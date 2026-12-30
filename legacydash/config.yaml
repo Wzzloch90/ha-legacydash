@@ -1,0 +1,54 @@
+name: "LegacyDash — Wallboard for Old Tablets"
+version: "1.0.0"
+slug: "legacydash"
+description: "Hybrid remote-browser and ultra-lightweight ES5 dashboard viewer for older iPads (iOS 9-12) and Android tablets (4.4-7)."
+arch:
+  - amd64
+  - aarch64
+init: false
+startup: application
+boot: auto
+homeassistant_api: true
+ingress: true
+ingress_port: 8099
+panel_icon: "mdi:tablet-dashboard"
+panel_title: "LegacyDash"
+ports:
+  "8099/tcp": 8099
+ports_description:
+  "8099/tcp": "Direct plain-HTTP tablet interface (recommended for old iPads and Android tablets)"
+options:
+  ha_url: "http://homeassistant:8123"
+  ha_token: ""
+  default_mode: "remote"
+  default_dashboard: "/home"
+  remote_fps: 2
+  remote_quality: 78
+  remote_scale: 1.0
+  remote_idle_timeout_minutes: 15
+  remote_max_sessions: 3
+  remote_hide_sidebar: false
+  remote_block_admin_paths: true
+  kiosk_pin: ""
+  legacy_refresh_seconds: 5
+  ignore_tls_errors: true
+  dashboards: []
+schema:
+  ha_url: url
+  ha_token: password?
+  default_mode: list(remote|legacy)
+  default_dashboard: str
+  remote_fps: int(1,10)
+  remote_quality: int(30,95)
+  remote_scale: float(0.5,2.0)
+  remote_idle_timeout_minutes: int(0,1440)
+  remote_max_sessions: int(1,6)
+  remote_hide_sidebar: bool
+  remote_block_admin_paths: bool
+  kiosk_pin: password?
+  legacy_refresh_seconds: int(2,60)
+  ignore_tls_errors: bool
+  dashboards:
+    - name: str
+      path: str
+      mode: list(remote|legacy)?
