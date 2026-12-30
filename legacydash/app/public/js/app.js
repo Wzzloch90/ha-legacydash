@@ -123,8 +123,15 @@
           appState.dashboards = list;
           renderDashboardList();
         }
+      },
+      onLoginRequired: function () {
+        if (appState.legacyCtrl) appState.legacyCtrl.stop();
+        if (appState.remoteCtrl) appState.remoteCtrl.stop(true);
+        showLoginOverlay();
       }
     });
+
+    updateUserBadge(cfg.user || null);
 
     LD.toggleClass(LD.byId('btn-kiosk'), 'active', hideSidebar);
 
@@ -137,12 +144,75 @@
     }
   }
 
+  var loginFormBound = false;
+
+  function updateUserBadge(user) {
+    var badge = LD.byId('legacy-user-badge');
+    var logoutBtn = LD.byId('legacy-logout-btn');
+    if (user && user.name) {
+      if (badge) {
+        badge.innerHTML = LD.escapeHtml(user.name);
+        LD.removeClass(badge, 'hidden');
+      }
+      if (logoutBtn) {
+        LD.toggleClass(logoutBtn, 'hidden', !user.canLogout);
+      }
+    } else {
+      if (badge) LD.addClass(badge, 'hidden');
+      if (logoutBtn) LD.addClass(logoutBtn, 'hidden');
+    }
+  }
+
+  function showLoginOverlay() {
+    var overlay = LD.byId('login-overlay');
+    if (!overlay) return;
+    LD.removeClass(overlay, 'hidden');
+    var errEl = LD.byId('login-error');
+    var form = LD.byId('login-form');
+    var userInput = LD.byId('login-username');
+    var passInput = LD.byId('login-password');
+    var submitBtn = LD.byId('login-submit');
+
+    if (loginFormBound) return;
+    loginFormBound = true;
+
+    LD.on(form, 'submit', function (e) {
+      if (e.preventDefault) e.preventDefault();
+      var username = userInput.value || '';
+      var password = passInput.value || '';
+      if (!username || !password) {
+        errEl.innerHTML = 'Bitte Benutzername und Passwort eingeben.';
+        LD.removeClass(errEl, 'hidden');
+        return;
+      }
+      if (submitBtn) submitBtn.disabled = true;
+      LD.xhrPost('api/auth/login', { username: username, password: password }, function (err, data) {
+        if (submitBtn) submitBtn.disabled = false;
+        if (err || !data || !data.ok) {
+          errEl.innerHTML = LD.escapeHtml(err ? err.message : 'Anmeldung fehlgeschlagen.');
+          LD.removeClass(errEl, 'hidden');
+          passInput.value = '';
+          return;
+        }
+        LD.addClass(errEl, 'hidden');
+        LD.addClass(overlay, 'hidden');
+        passInput.value = '';
+        bootstrap();
+      }, 15000);
+    });
+  }
+
+  var pinFormBound = false;
+
   function showPinOverlay() {
     var overlay = LD.byId('pin-overlay');
     LD.removeClass(overlay, 'hidden');
     var errEl = LD.byId('pin-error');
     var form = LD.byId('pin-form');
     var input = LD.byId('pin-input');
+
+    if (pinFormBound) return;
+    pinFormBound = true;
 
     LD.on(form, 'submit', function (e) {
       if (e.preventDefault) e.preventDefault();
@@ -213,6 +283,14 @@
       if (appState.legacyCtrl && appState.legacyCtrl.updateThemeIcon) {
         appState.legacyCtrl.updateThemeIcon();
       }
+    });
+    LD.on(LD.byId('legacy-logout-btn'), 'click', function () {
+      LD.xhrPost('api/auth/logout', {}, function () {
+        if (appState.legacyCtrl) appState.legacyCtrl.stop();
+        if (appState.remoteCtrl) appState.remoteCtrl.stop(true);
+        updateUserBadge(null);
+        bootstrap();
+      });
     });
     LD.on(LD.byId('btn-dashboards'), 'click', function () {
       setToolbarOpen(false);
@@ -299,6 +377,10 @@
       appState.config = cfg;
       if (cfg.pinRequired) {
         showPinOverlay();
+        return;
+      }
+      if (cfg.loginRequired) {
+        showLoginOverlay();
         return;
       }
       startControllers();

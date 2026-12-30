@@ -1,5 +1,12 @@
 # Changelog
 
+## 1.2.0
+- **Benutzer-Sichtbarkeit wie in Home Assistant (`respect_user_visibility: true`, Standard):**
+  - Jeder eingeloggte Benutzer sieht genau die Dashboards, Views (`visible`), Sektionen und Karten (`visibility`-Bedingungen wie `user`, `state`, `numeric_state`, `and`, `or`, `not`), die auch in der normalen Home-Assistant-Ansicht/App sichtbar sind.
+  - Automatische Benutzererkennung über **HA Ingress** (`X-Remote-User-Id` ausschließlich von der vertrauenswürdigen Supervisor-IP).
+  - Einmaliges, **streng ES5-kompatibles Home-Assistant-Login** auf direktem Port `8099` mit **AES-256-GCM-verschlüsselter** serverseitiger Sitzungsspeicherung, Token-Auto-Refresh, Rate-Limit und Logout-Button.
+  - Im eingeschränkten Modus werden die zusätzlichen Auto-Tabs (`Räume`/`Kategorien`) ausgeblendet, sobald der Benutzer mindestens ein sichtbares Lovelace-Dashboard besitzt (entspricht exakt der normalen HA-Ansicht).
+
 ## 1.1.0
 - **Visuelles Overhaul (Home Assistant Tile-Design):**
   - Echte **Home Assistant Material Design Icons (`mdi:*`)** werden serverseitig über `@mdi/js` als saubere Inline-SVGs an das Tablet geliefert (inkl. dynamischer Zustands-Icons für Lichter, Rollläden, Klima, Türen/Fenster, Wetter, Medien und Sensoren).

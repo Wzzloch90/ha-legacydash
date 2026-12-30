@@ -59,6 +59,7 @@ HA_URL=http://homeassistant.local:8123 HA_TOKEN=DEIN_TOKEN docker compose up -d 
 
 - **Eigenen Nicht-Admin-Benutzer nutzen:** Erstelle für `ha_token` in Home Assistant am besten einen eigenen Benutzer *ohne* Administratorrechte und aktiviere **„Nur lokal anmelden“**.
 - **Admin-Pfade blockiert (`remote_block_admin_paths: true`):** Im 1:1 Remote-Browser-Modus sind sensible Pfade wie `/config`, `/developer-tools`, `/hassio`, `/profile` und `/onboarding` sowie Navigationen auf fremde Domains standardmäßig gesperrt.
+- **Benutzer-Sichtbarkeit (`respect_user_visibility: true`):** Standardmäßig aktiv — jeder eingeloggte Benutzer sieht genau die Dashboards, Views, Sektionen und Karten wie in der normalen Home-Assistant-Ansicht. In Ingress automatisch über den vertrauenswürdigen Supervisor-Header; auf Port `8099` per ES5-Login mit verschlüsselt gespeicherter Server-Sitzung (`AES-256-GCM`).
 - **Kiosk-PIN aktivieren:** In gemeinsam genutzten WLANs oder Gäste-Netzen sollte `kiosk_pin` gesetzt sein. Der Ingress-Header wird ausschließlich von der vertrauenswürdigen Supervisor-IP (`172.30.32.2`) akzeptiert.
 - **Kein Port-Forwarding:** Port `8099` ist unverschlüsseltes HTTP für das lokale LAN — gib ihn niemals direkt ins Internet frei (für Fernzugriff immer VPN wie WireGuard nutzen).
 

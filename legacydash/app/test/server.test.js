@@ -248,6 +248,7 @@ test('full backend integration: legacy API, remote browser, security & PIN auth'
     supervisorToken: '',
     defaultMode: 'remote',
     enableRemoteBrowser: true,
+    respectUserVisibility: false,
     defaultDashboard: '/home',
     remoteMaxSessions: 2,
     remoteIdleTimeoutMinutes: 15,
@@ -488,10 +489,13 @@ test('default RAM-saving mode disables Chromium and remote endpoints while Legac
     haApiUrl: ha.url,
     haToken: 'test-token',
     supervisorToken: '',
+    respectUserVisibility: false,
     kioskPin: '',
   });
   assert.equal(config.enableRemoteBrowser, false);
   assert.equal(config.defaultMode, 'legacy');
+  // Verify default without override is true
+  assert.equal(loadConfig({ haUrl: ha.url, haApiUrl: ha.url }).respectUserVisibility, true);
 
   const remoteBrowser = new RemoteBrowserManager(config, {
     launcher: mock.launcher,
@@ -625,4 +629,301 @@ test('iconResolver resolves real MDI SVG paths and filters diagnostic/config ent
   assert.ok(domainTab, 'Expected Kategorien tab');
   const allDomainEntities = domainTab.groups.flatMap((g) => g.entities);
   assert.deepEqual(allDomainEntities, ['light.couch'], 'Diagnostic/config entities must be filtered from Kategorien');
+});
+
+test('respect_user_visibility filters dashboards/views/cards per user and supports HA login flow', async () => {
+  const { HaClient } = require('../src/haClient');
+  const { isViewVisibleForUser, isVisibilityArrayMet } = require('../src/haClient');
+
+  const alice = { id: 'user-alice', name: 'Alice', is_admin: false };
+  const bob = { id: 'user-bob', name: 'Bob', is_admin: true };
+
+  // Pure helper checks
+  assert.equal(isViewVisibleForUser({ visible: false }, bob), false);
+  assert.equal(isViewVisibleForUser({ visible: [{ user: 'user-alice' }] }, alice), true);
+  assert.equal(isViewVisibleForUser({ visible: [{ user: 'user-alice' }] }, bob), false);
+  assert.equal(isViewVisibleForUser({}, alice), true);
+
+  const sm = new Map([['input_boolean.party', { state: 'on' }]]);
+  assert.equal(
+    isVisibilityArrayMet([{ condition: 'user', users: ['user-bob'] }], alice, sm),
+    false
+  );
+  assert.equal(
+    isVisibilityArrayMet([{ condition: 'user', users: ['user-bob'] }], bob, sm),
+    true
+  );
+  assert.equal(
+    isVisibilityArrayMet([{ condition: 'state', entity: 'input_boolean.party', state: 'on' }], alice, sm),
+    true
+  );
+  assert.equal(
+    isVisibilityArrayMet(
+      [
+        {
+          condition: 'not',
+          conditions: [{ condition: 'user', users: ['user-alice'] }],
+        },
+      ],
+      alice,
+      sm
+    ),
+    false
+  );
+
+  // Mock HA server with /auth/login_flow, /auth/token, /api/states, and /api/websocket
+  const mockStates = [
+    { entity_id: 'light.shared', state: 'on', attributes: { friendly_name: 'Shared Light' } },
+    { entity_id: 'light.alice_only', state: 'on', attributes: { friendly_name: 'Alice Light' } },
+    { entity_id: 'switch.admin_only', state: 'off', attributes: { friendly_name: 'Admin Switch' } },
+    { entity_id: 'input_boolean.party', state: 'on', attributes: { friendly_name: 'Party Mode' } },
+  ];
+
+  const authServer = http.createServer((req, res) => {
+    const chunks = [];
+    req.on('data', (c) => chunks.push(c));
+    req.on('end', () => {
+      const bodyStr = Buffer.concat(chunks).toString('utf8');
+      if (req.method === 'POST' && req.url === '/auth/login_flow') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify({ flow_id: 'flow-123', type: 'form' }));
+        return;
+      }
+      if (req.method === 'POST' && req.url === '/auth/login_flow/flow-123') {
+        const body = JSON.parse(bodyStr);
+        if (body.username === 'alice' && body.password === 'secret-alice') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ type: 'create_entry', result: 'code-alice' }));
+        } else if (body.username === 'bob' && body.password === 'secret-bob') {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ type: 'create_entry', result: 'code-bob' }));
+        } else {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ type: 'form', errors: { base: 'invalid_auth' } }));
+        }
+        return;
+      }
+      if (req.method === 'POST' && req.url === '/auth/token') {
+        if (bodyStr.includes('code-alice')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ access_token: 'tok-alice', refresh_token: 'ref-alice', expires_in: 1800 }));
+        } else if (bodyStr.includes('code-bob')) {
+          res.writeHead(200, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ access_token: 'tok-bob', refresh_token: 'ref-bob', expires_in: 1800 }));
+        } else {
+          res.writeHead(400, { 'Content-Type': 'application/json' });
+          res.end(JSON.stringify({ error: 'invalid_grant' }));
+        }
+        return;
+      }
+      if (req.method === 'GET' && req.url === '/api/states') {
+        res.writeHead(200, { 'Content-Type': 'application/json' });
+        res.end(JSON.stringify(mockStates));
+        return;
+      }
+      res.writeHead(404);
+      res.end();
+    });
+  });
+
+  const wss = new WebSocketServer({ server: authServer, path: '/api/websocket' });
+  wss.on('connection', (ws) => {
+    let authedToken = '';
+    ws.send(JSON.stringify({ type: 'auth_required' }));
+    ws.on('message', (raw) => {
+      const msg = JSON.parse(raw.toString('utf8'));
+      if (msg.type === 'auth') {
+        authedToken = msg.access_token;
+        if (['sup-tok', 'tok-alice', 'tok-bob'].includes(authedToken)) {
+          ws.send(JSON.stringify({ type: 'auth_ok' }));
+        } else {
+          ws.send(JSON.stringify({ type: 'auth_invalid' }));
+        }
+        return;
+      }
+      let result = null;
+      if (msg.type === 'auth/current_user') {
+        if (authedToken === 'tok-alice') result = alice;
+        else if (authedToken === 'tok-bob') result = bob;
+        else result = null;
+      } else if (msg.type === 'config/auth/list') {
+        result = [
+          { id: 'user-alice', name: 'Alice', is_admin: false },
+          { id: 'user-bob', name: 'Bob', is_admin: true },
+        ];
+      } else if (msg.type === 'lovelace/dashboards/list') {
+        result = [
+          { url_path: 'shared', title: 'Shared', show_in_sidebar: true, require_admin: false },
+          { url_path: 'admin-dash', title: 'AdminPanel', show_in_sidebar: true, require_admin: true },
+          { url_path: 'hidden-dash', title: 'Hidden', show_in_sidebar: false, require_admin: false },
+        ];
+      } else if (msg.type === 'lovelace/config') {
+        if (msg.url_path === 'shared') {
+          result = {
+            views: [
+              {
+                title: 'Main',
+                sections: [
+                  {
+                    cards: [
+                      { type: 'tile', entity: 'light.shared' },
+                      {
+                        type: 'tile',
+                        entity: 'light.alice_only',
+                        visibility: [{ condition: 'user', users: ['user-alice'] }],
+                      },
+                      {
+                        type: 'tile',
+                        entity: 'switch.admin_only',
+                        visibility: [{ condition: 'user', users: ['user-bob'] }],
+                      },
+                    ],
+                  },
+                ],
+              },
+              {
+                title: 'AliceOnlyView',
+                visible: [{ user: 'user-alice' }],
+                cards: [{ type: 'tile', entity: 'light.alice_only' }],
+              },
+              {
+                title: 'BobOnlyView',
+                visible: [{ user: 'user-bob' }],
+                cards: [{ type: 'tile', entity: 'switch.admin_only' }],
+              },
+              {
+                title: 'DisabledView',
+                visible: false,
+                cards: [{ type: 'tile', entity: 'light.shared' }],
+              },
+            ],
+          };
+        } else if (msg.url_path === 'admin-dash') {
+          result = { views: [{ title: 'Admin', cards: [{ type: 'tile', entity: 'switch.admin_only' }] }] };
+        } else {
+          result = null;
+        }
+      } else if (msg.type === 'config/area_registry/list') {
+        result = [{ area_id: 'a1', name: 'Room' }];
+      } else if (msg.type === 'config/entity_registry/list') {
+        result = [{ entity_id: 'light.shared', area_id: 'a1' }];
+      } else {
+        result = [];
+      }
+      ws.send(JSON.stringify({ id: msg.id, type: 'result', success: true, result }));
+    });
+  });
+
+  await new Promise((r) => authServer.listen(0, '127.0.0.1', r));
+  const haUrl = `http://127.0.0.1:${authServer.address().port}`;
+
+  const config = loadConfig({
+    haUrl,
+    haApiUrl: haUrl,
+    haToken: '',
+    supervisorToken: 'sup-tok',
+    respectUserVisibility: true,
+    kioskPin: '',
+  });
+  // Keep haApiUrl pointing to mock server (since supervisorToken without haToken switches to http://supervisor/core)
+  config.haApiUrl = haUrl;
+  config.haApiToken = 'sup-tok';
+
+  const haClient = new HaClient(config);
+  const { app } = createApp({
+    config,
+    haClient,
+    sessionOptions: { inMemoryOnly: true },
+  });
+  const server = await new Promise((r) => {
+    const s = app.listen(0, '127.0.0.1', () => r(s));
+  });
+  const baseUrl = `http://127.0.0.1:${server.address().port}`;
+
+  try {
+    // 1. Unauthenticated direct request -> loginRequired: true & HTTP 401 on legacy API
+    const cfgNoUser = await httpRequest(baseUrl, 'GET', '/api/config');
+    assert.equal(cfgNoUser.status, 200);
+    assert.equal(cfgNoUser.json.respectUserVisibility, true);
+    assert.equal(cfgNoUser.json.loginRequired, true);
+
+    const blockedNoUser = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards');
+    assert.equal(blockedNoUser.status, 401);
+    assert.equal(blockedNoUser.json.loginRequired, true);
+
+    // 2. Spoofed X-Remote-User-Id from untrusted IP (127.0.0.1) MUST be ignored -> 401
+    const spoofedUser = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards', null, {
+      'X-Ingress-Path': '/api/hassio_ingress/fake',
+      'X-Remote-User-Id': 'user-bob',
+    });
+    assert.equal(spoofedUser.status, 401, 'Spoofed X-Remote-User-Id must be rejected');
+
+    // 3. Direct port 8099 login as Alice (non-admin)
+    const badLogin = await httpRequest(baseUrl, 'POST', '/api/auth/login', {
+      username: 'alice',
+      password: 'wrong',
+    });
+    assert.equal(badLogin.status, 401);
+
+    const aliceLogin = await httpRequest(baseUrl, 'POST', '/api/auth/login', {
+      username: 'alice',
+      password: 'secret-alice',
+    });
+    assert.equal(aliceLogin.status, 200);
+    assert.equal(aliceLogin.json.user.id, 'user-alice');
+    assert.equal(aliceLogin.json.user.isAdmin, false);
+    const aliceCookie = (aliceLogin.headers['set-cookie'] || [])[0].split(';')[0];
+
+    const aliceDash = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards', null, {
+      Cookie: aliceCookie,
+    });
+    assert.equal(aliceDash.status, 200);
+    const aliceTabTitles = aliceDash.json.tabs.map((t) => t.title);
+    assert.ok(aliceTabTitles.includes('Main'), 'Alice should see Main view');
+    assert.ok(aliceTabTitles.includes('AliceOnlyView'), 'Alice should see AliceOnlyView');
+    assert.equal(aliceTabTitles.includes('BobOnlyView'), false, 'Alice must NOT see BobOnlyView');
+    assert.equal(aliceTabTitles.includes('DisabledView'), false, 'Alice must NOT see DisabledView');
+    assert.equal(aliceTabTitles.includes('AdminPanel'), false, 'Alice must NOT see require_admin dashboard');
+    assert.equal(aliceTabTitles.includes('Räume'), false, 'Extra Räume tab hidden when user has visible Lovelace tabs');
+    assert.equal(aliceTabTitles.includes('Kategorien'), false, 'Extra Kategorien tab hidden when user has visible Lovelace tabs');
+    const aliceMain = aliceDash.json.tabs.find((t) => t.title === 'Main');
+    assert.deepEqual(
+      aliceMain.groups[0].entities,
+      ['light.shared', 'light.alice_only'],
+      'Alice card visibility conditions should hide switch.admin_only'
+    );
+
+    // 4. Logout clears Alice session
+    const logoutRes = await httpRequest(baseUrl, 'POST', '/api/auth/logout', {}, { Cookie: aliceCookie });
+    assert.equal(logoutRes.status, 200);
+    const afterLogout = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards', null, {
+      Cookie: aliceCookie,
+    });
+    assert.equal(afterLogout.status, 401);
+
+    // 5. Login as Bob (admin) -> sees AdminPanel + BobOnlyView + switch.admin_only, NOT AliceOnlyView
+    const bobLogin = await httpRequest(baseUrl, 'POST', '/api/auth/login', {
+      username: 'bob',
+      password: 'secret-bob',
+    });
+    assert.equal(bobLogin.status, 200);
+    assert.equal(bobLogin.json.user.isAdmin, true);
+    const bobCookie = (bobLogin.headers['set-cookie'] || [])[0].split(';')[0];
+
+    const bobDash = await httpRequest(baseUrl, 'GET', '/api/legacy/dashboards', null, {
+      Cookie: bobCookie,
+    });
+    assert.equal(bobDash.status, 200);
+    const bobTabTitles = bobDash.json.tabs.map((t) => t.title);
+    assert.ok(bobTabTitles.includes('Main'));
+    assert.ok(bobTabTitles.includes('BobOnlyView'));
+    assert.ok(bobTabTitles.includes('AdminPanel'), 'Admin Bob should see AdminPanel');
+    assert.equal(bobTabTitles.includes('AliceOnlyView'), false, 'Bob must NOT see AliceOnlyView');
+    assert.equal(bobTabTitles.includes('Hidden'), false, 'show_in_sidebar: false dashboard hidden');
+    const bobMain = bobDash.json.tabs.find((t) => t.title === 'Main');
+    assert.deepEqual(bobMain.groups[0].entities, ['light.shared', 'switch.admin_only']);
+  } finally {
+    await new Promise((r) => server.close(r));
+    await new Promise((r) => wss.close(() => authServer.close(r)));
+  }
 });

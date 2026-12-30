@@ -290,6 +290,25 @@ body.theme-light .legacy-date {
   color: #5b6d82;
 }
 
+.user-pill {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 5px 10px;
+  margin-right: 6px;
+  border-radius: 12px;
+  background-color: rgba(3, 169, 244, 0.16);
+  border: 1px solid rgba(3, 169, 244, 0.35);
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body.theme-light .user-pill {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
 .summary-pill {
   display: inline-block;
   vertical-align: middle;
@@ -303,7 +322,26 @@ body.theme-light .legacy-date {
   font-weight: 600;
 }
 
-body.theme-light .summary-pill {
+body.theme-light .user-pill {
+  display: inline-block;
+  vertical-align: middle;
+  padding: 5px 10px;
+  margin-right: 6px;
+  border-radius: 12px;
+  background-color: rgba(3, 169, 244, 0.16);
+  border: 1px solid rgba(3, 169, 244, 0.35);
+  color: #7dd3fc;
+  font-size: 12px;
+  font-weight: 600;
+}
+
+body.theme-light .user-pill {
+  background-color: #e0f2fe;
+  border-color: #0284c7;
+  color: #0369a1;
+}
+
+.summary-pill {
   background-color: #fef3c7;
   border-color: #f59e0b;
   color: #92400e;
@@ -919,6 +957,10 @@ body.theme-light .modal-card {
 .pin-card {
   text-align: center;
   max-width: 340px;
+}
+
+.login-card {
+  max-width: 360px;
 }
 
 .pin-logo {

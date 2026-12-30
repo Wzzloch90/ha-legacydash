@@ -11,6 +11,9 @@ configuration:
   default_dashboard:
     name: Default Dashboard Path
     description: "Relative path opened on launch (e.g. /home or /lovelace/0)."
+  respect_user_visibility:
+    name: Match Home Assistant per-user dashboard visibility
+    description: "Enabled by default: each logged-in user only sees the dashboards, views, sections, and cards visible in the standard Home Assistant UI. Automatic via Ingress; shows a lightweight ES5 login screen on port 8099."
   enable_remote_browser:
     name: Enable 1:1 Remote Browser (Chromium)
     description: "OFF by default to save RAM (~30 MB instead of ~300+ MB). Only enable if you want to stream 1:1 original dashboards including Custom Cards."

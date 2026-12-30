@@ -86,7 +86,86 @@ const INTERESTING_DOMAINS = new Set(DOMAIN_ORDER);
 
 const METADATA_TTL_MS = 60 * 1000;
 
-function extractCardItemsFromNode(node, outList, seenMap) {
+function isViewVisibleForUser(view, user) {
+  if (!view || typeof view !== 'object') return false;
+  if (view.visible === false) return false;
+  if (Array.isArray(view.visible)) {
+    if (!user || !user.id) return false;
+    for (let i = 0; i < view.visible.length; i += 1) {
+      const entry = view.visible[i];
+      if (entry === user.id) return true;
+      if (entry && typeof entry === 'object' && entry.user === user.id) return true;
+    }
+    return false;
+  }
+  return true;
+}
+
+function isConditionMet(cond, user, stateMap) {
+  if (!cond || typeof cond !== 'object') return true;
+  const type = cond.condition;
+  if (type === 'user') {
+    if (!user || !user.id || !Array.isArray(cond.users)) return false;
+    return cond.users.includes(user.id);
+  }
+  if (type === 'and') {
+    if (!Array.isArray(cond.conditions)) return true;
+    for (let i = 0; i < cond.conditions.length; i += 1) {
+      if (!isConditionMet(cond.conditions[i], user, stateMap)) return false;
+    }
+    return true;
+  }
+  if (type === 'or') {
+    if (!Array.isArray(cond.conditions) || cond.conditions.length === 0) return true;
+    for (let i = 0; i < cond.conditions.length; i += 1) {
+      if (isConditionMet(cond.conditions[i], user, stateMap)) return true;
+    }
+    return false;
+  }
+  if (type === 'not') {
+    if (!Array.isArray(cond.conditions) || cond.conditions.length === 0) return true;
+    for (let i = 0; i < cond.conditions.length; i += 1) {
+      if (isConditionMet(cond.conditions[i], user, stateMap)) return false;
+    }
+    return true;
+  }
+  if (type === 'state') {
+    if (!cond.entity || !stateMap) return true;
+    const st = stateMap.get(cond.entity);
+    if (!st) return false;
+    if (cond.state !== undefined) {
+      const allowed = Array.isArray(cond.state) ? cond.state : [cond.state];
+      return allowed.includes(st.state);
+    }
+    if (cond.state_not !== undefined) {
+      const forbidden = Array.isArray(cond.state_not) ? cond.state_not : [cond.state_not];
+      return !forbidden.includes(st.state);
+    }
+    return true;
+  }
+  if (type === 'numeric_state') {
+    if (!cond.entity || !stateMap) return true;
+    const st = stateMap.get(cond.entity);
+    if (!st) return false;
+    const val = Number(st.state);
+    if (!Number.isFinite(val)) return false;
+    if (cond.above !== undefined && !(val > Number(cond.above))) return false;
+    if (cond.below !== undefined && !(val < Number(cond.below))) return false;
+    return true;
+  }
+  // Unknown frontend-only conditions (e.g. screen media query) default to visible
+  return true;
+}
+
+function isVisibilityArrayMet(visArr, user, stateMap) {
+  if (!Array.isArray(visArr) || visArr.length === 0) return true;
+  for (let i = 0; i < visArr.length; i += 1) {
+    if (!isConditionMet(visArr[i], user, stateMap)) return false;
+  }
+  return true;
+}
+
+function extractCardItemsFromNode(node, outList, seenMap, filterCtx) {
   if (!node) return;
   const addItem = (entityId, name, icon, cardType) => {
     const cleanId = typeof entityId === 'string' ? entityId.trim() : '';
@@ -115,11 +194,21 @@ function extractCardItemsFromNode(node, outList, seenMap) {
   }
   if (Array.isArray(node)) {
     for (let i = 0; i < node.length; i += 1) {
-      extractCardItemsFromNode(node[i], outList, seenMap);
+      extractCardItemsFromNode(node[i], outList, seenMap, filterCtx);
     }
     return;
   }
   if (typeof node !== 'object') return;
+
+  // Enforce Lovelace visibility conditions when filtering for a user
+  if (
+    filterCtx &&
+    filterCtx.respectUserVisibility &&
+    Array.isArray(node.visibility) &&
+    !isVisibilityArrayMet(node.visibility, filterCtx.user, filterCtx.stateMap)
+  ) {
+    return;
+  }
 
   const cardType = typeof node.type === 'string' ? node.type : null;
   const cardName = typeof node.name === 'string' ? node.name : null;
@@ -144,23 +233,23 @@ function extractCardItemsFromNode(node, outList, seenMap) {
 
   if (hasContainer) {
     if (Array.isArray(node.entities)) {
-      extractCardItemsFromNode(node.entities, outList, seenMap);
+      extractCardItemsFromNode(node.entities, outList, seenMap, filterCtx);
     }
     if (Array.isArray(node.cards)) {
-      extractCardItemsFromNode(node.cards, outList, seenMap);
+      extractCardItemsFromNode(node.cards, outList, seenMap, filterCtx);
     }
     if (Array.isArray(node.sections)) {
-      extractCardItemsFromNode(node.sections, outList, seenMap);
+      extractCardItemsFromNode(node.sections, outList, seenMap, filterCtx);
     }
     if (node.card) {
-      extractCardItemsFromNode(node.card, outList, seenMap);
+      extractCardItemsFromNode(node.card, outList, seenMap, filterCtx);
     }
     if (Array.isArray(node.elements)) {
-      extractCardItemsFromNode(node.elements, outList, seenMap);
+      extractCardItemsFromNode(node.elements, outList, seenMap, filterCtx);
     }
   }
   if (Array.isArray(node.badges)) {
-    extractCardItemsFromNode(node.badges, outList, seenMap);
+    extractCardItemsFromNode(node.badges, outList, seenMap, filterCtx);
   }
 }
 
@@ -218,10 +307,11 @@ class HaClient {
     this.metadataFetchedAt = 0;
   }
 
-  _headers(extra = {}) {
+  _headers(extra = {}, tokenOverride = null) {
     const headers = Object.assign({}, extra);
-    if (this.config.haApiToken) {
-      headers.Authorization = `Bearer ${this.config.haApiToken}`;
+    const token = tokenOverride || this.config.haApiToken;
+    if (token) {
+      headers.Authorization = `Bearer ${token}`;
     }
     return headers;
   }
@@ -232,7 +322,7 @@ class HaClient {
     return new URL(cleanRel, cleanBase);
   }
 
-  _request(method, apiPath, body = null, expectBinary = false, timeoutMs = 8000) {
+  _request(method, apiPath, body = null, expectBinary = false, timeoutMs = 8000, tokenOverride = null) {
     return new Promise((resolve, reject) => {
       let target;
       try {
@@ -250,7 +340,8 @@ class HaClient {
               'Content-Type': 'application/json',
               'Content-Length': Buffer.byteLength(payload),
             }
-          : {}
+          : {},
+        tokenOverride
       );
 
       const options = {
@@ -299,12 +390,12 @@ class HaClient {
     });
   }
 
-  async getStates() {
-    const states = await this._request('GET', '/api/states');
+  async getStates(tokenOverride = null) {
+    const states = await this._request('GET', '/api/states', null, false, 8000, tokenOverride);
     return Array.isArray(states) ? states : [];
   }
 
-  async callService(domain, service, data = {}) {
+  async callService(domain, service, data = {}, tokenOverride = null) {
     const cleanDomain = String(domain || '').trim().toLowerCase();
     const cleanService = String(service || '').trim().toLowerCase();
     const allowedServices = ALLOWED_SERVICES_BY_DOMAIN[cleanDomain];
@@ -318,20 +409,20 @@ class HaClient {
       err.statusCode = 400;
       throw err;
     }
-    return this._request('POST', `/api/services/${cleanDomain}/${cleanService}`, data || {});
+    return this._request('POST', `/api/services/${cleanDomain}/${cleanService}`, data || {}, false, 8000, tokenOverride);
   }
 
-  async getCameraSnapshot(entityId) {
+  async getCameraSnapshot(entityId, tokenOverride = null) {
     if (!/^camera\.[a-z0-9_]+$/i.test(String(entityId || ''))) {
       const err = new Error('Invalid camera entity_id');
       err.statusCode = 400;
       throw err;
     }
-    return this._request('GET', `/api/camera_proxy/${encodeURIComponent(entityId)}`, null, true, 10000);
+    return this._request('GET', `/api/camera_proxy/${encodeURIComponent(entityId)}`, null, true, 10000, tokenOverride);
   }
 
-  _buildWsUrl() {
-    const base = new URL(this.config.haApiUrl);
+  _buildWsUrl(apiUrlOverride) {
+    const base = new URL(apiUrlOverride || this.config.haApiUrl);
     base.protocol = base.protocol === 'https:' ? 'wss:' : 'ws:';
     const trimmed = base.pathname.replace(/\/+$/, '');
     if (base.hostname === 'supervisor' && trimmed === '/core') {
@@ -342,6 +433,73 @@ class HaClient {
     return base.toString();
   }
 
+  async fetchCurrentUser(accessToken, apiUrlOverride) {
+    if (!accessToken) return null;
+    const wsUrl = this._buildWsUrl(apiUrlOverride);
+    const wsOptions = {};
+    if (wsUrl.startsWith('wss:') && this.config.ignoreTlsErrors) {
+      wsOptions.rejectUnauthorized = false;
+    }
+    return new Promise((resolve, reject) => {
+      const ws = new WebSocket(wsUrl, wsOptions);
+      let settled = false;
+      const finish = (err, val) => {
+        if (settled) return;
+        settled = true;
+        clearTimeout(timer);
+        try { ws.close(); } catch { /* ignore */ }
+        if (err) reject(err);
+        else resolve(val);
+      };
+      const timer = setTimeout(() => finish(new Error('HA auth/current_user timed out')), 5000);
+      ws.on('error', (err) => finish(err));
+      ws.on('close', () => {
+        if (!settled) finish(new Error('HA WebSocket closed unexpectedly'));
+      });
+      ws.on('message', (raw) => {
+        let msg;
+        try { msg = JSON.parse(raw.toString('utf8')); } catch { return; }
+        if (msg.type === 'auth_required') {
+          ws.send(JSON.stringify({ type: 'auth', access_token: accessToken }));
+        } else if (msg.type === 'auth_invalid') {
+          finish(new Error('Invalid Home Assistant token'));
+        } else if (msg.type === 'auth_ok') {
+          ws.send(JSON.stringify({ id: 1, type: 'auth/current_user' }));
+        } else if (msg.id === 1) {
+          if (msg.success) finish(null, msg.result || null);
+          else finish(new Error((msg.error && msg.error.message) || 'auth/current_user failed'));
+        }
+      });
+    });
+  }
+
+  resolveUserById(userId, metadata) {
+    if (!userId) return null;
+    const cleanId = String(userId);
+    const users = (metadata && Array.isArray(metadata.users)) ? metadata.users : [];
+    for (let i = 0; i < users.length; i += 1) {
+      const u = users[i];
+      if (u && String(u.id) === cleanId) {
+        const isAdmin = Boolean(
+          u.is_admin ||
+          u.is_owner ||
+          (Array.isArray(u.group_ids) && u.group_ids.includes('system-admin'))
+        );
+        return {
+          id: cleanId,
+          name: String(u.name || u.username || cleanId),
+          is_admin: isAdmin,
+        };
+      }
+    }
+    // Fallback if config/auth/list wasn't permitted or didn't include this user
+    return {
+      id: cleanId,
+      name: cleanId,
+      is_admin: false,
+    };
+  }
+
   async fetchMetadata(force = false) {
     const now = Date.now();
     if (!force && this.metadataCache && now - this.metadataFetchedAt < METADATA_TTL_MS) {
@@ -349,7 +507,7 @@ class HaClient {
     }
 
     if (!this.config.haApiToken) {
-      return { dashboards: [], lovelaceConfigs: {}, areas: [], entities: [], devices: [] };
+      return { dashboards: [], lovelaceConfigs: {}, areas: [], entities: [], devices: [], users: [], tokenUser: null };
     }
 
     const wsUrl = this._buildWsUrl();
@@ -420,11 +578,13 @@ class HaClient {
 
           if (msg.type === 'auth_ok') {
             try {
-              const [dashboards, areas, entities, devices] = await Promise.all([
+              const [dashboards, areas, entities, devices, users, tokenUser] = await Promise.all([
                 sendCmd({ type: 'lovelace/dashboards/list' }).catch(() => []),
                 sendCmd({ type: 'config/area_registry/list' }).catch(() => []),
                 sendCmd({ type: 'config/entity_registry/list' }).catch(() => []),
                 sendCmd({ type: 'config/device_registry/list' }).catch(() => []),
+                sendCmd({ type: 'config/auth/list' }).catch(() => []),
+                sendCmd({ type: 'auth/current_user' }).catch(() => null),
               ]);
 
               const lovelaceConfigs = {};
@@ -457,6 +617,8 @@ class HaClient {
                 areas: Array.isArray(areas) ? areas : [],
                 entities: Array.isArray(entities) ? entities : [],
                 devices: Array.isArray(devices) ? devices : [],
+                users: Array.isArray(users) ? users : [],
+                tokenUser: tokenUser || null,
               });
             } catch (err) {
               finish(err);
@@ -485,15 +647,20 @@ class HaClient {
           areas: [],
           entities: [],
           devices: [],
+          users: [],
+          tokenUser: null,
         }
       );
     }
   }
 
-  buildDashboardList(metadata, configuredDashboards) {
+  buildDashboardList(metadata, configuredDashboards, options = {}) {
     if (Array.isArray(configuredDashboards) && configuredDashboards.length > 0) {
       return configuredDashboards.slice();
     }
+
+    const respect = Boolean(options.respectUserVisibility);
+    const user = options.user || null;
 
     const list = [];
     const seen = new Set();
@@ -505,17 +672,27 @@ class HaClient {
       list.push(item);
     };
 
-    add('Übersicht', this.config.defaultDashboard || '/home');
-    if (this.config.defaultDashboard !== '/home') {
-      add('Übersicht', '/home');
+    if (!respect) {
+      add('Übersicht', this.config.defaultDashboard || '/home');
+      if (this.config.defaultDashboard !== '/home') {
+        add('Übersicht', '/home');
+      }
     }
 
     const haDashboards = (metadata && Array.isArray(metadata.dashboards)) ? metadata.dashboards : [];
     for (let i = 0; i < haDashboards.length; i += 1) {
       const d = haDashboards[i];
       if (!d || !d.url_path) continue;
+      if (respect && user) {
+        if (d.require_admin && !user.is_admin) continue;
+        if (d.show_in_sidebar === false) continue;
+      }
       const p = `/${String(d.url_path).replace(/^\/+/, '')}`;
       add(d.title || d.url_path, p);
+    }
+
+    if (list.length === 0) {
+      add('Übersicht', this.config.defaultDashboard || '/home');
     }
 
     return list;
@@ -553,12 +730,22 @@ class HaClient {
     };
   }
 
-  buildLegacyModel(states, metadata, configuredDashboards) {
+  buildLegacyModel(states, metadata, configuredDashboards, options = {}) {
+    const respectUserVisibility =
+      options.respectUserVisibility !== undefined
+        ? Boolean(options.respectUserVisibility)
+        : Boolean(this.config.respectUserVisibility);
+    const user = options.user || null;
+
     const stateMap = new Map();
     for (let i = 0; i < states.length; i += 1) {
       const st = states[i];
       if (st && st.entity_id) stateMap.set(st.entity_id, st);
     }
+
+    const filterCtx = respectUserVisibility && user
+      ? { respectUserVisibility: true, user, stateMap }
+      : null;
 
     const areas = (metadata && Array.isArray(metadata.areas)) ? metadata.areas : [];
     const entityReg = (metadata && Array.isArray(metadata.entities)) ? metadata.entities : [];
@@ -582,6 +769,7 @@ class HaClient {
       for (let i = 0; i < cfg.views.length; i += 1) {
         const view = cfg.views[i];
         if (!view || typeof view !== 'object') continue;
+        if (filterCtx && !isViewVisibleForUser(view, user)) continue;
         const viewTitle = view.title || (i === 0 ? labelPrefix : `${labelPrefix} ${i + 1}`);
         const key = String(viewTitle || '').trim().toLowerCase();
         viewTitleCounts.set(key, (viewTitleCounts.get(key) || 0) + 1);
@@ -602,6 +790,10 @@ class HaClient {
     for (let i = 0; i < haDashboards.length; i += 1) {
       const d = haDashboards[i];
       if (!d || !d.url_path) continue;
+      if (filterCtx) {
+        if (d.require_admin && !user.is_admin) continue;
+        if (d.show_in_sidebar === false) continue;
+      }
       if (lovelaceConfigs[d.url_path]) {
         collectViews(lovelaceConfigs[d.url_path], d.title || d.url_path, `ll_${d.url_path}`);
       }
@@ -635,7 +827,7 @@ class HaClient {
       // Badges row if present
       if (Array.isArray(view.badges) && view.badges.length > 0) {
         const badgeList = [];
-        extractCardItemsFromNode(view.badges, badgeList, new Map());
+        extractCardItemsFromNode(view.badges, badgeList, new Map(), filterCtx);
         const finalized = finalizeItems(badgeList);
         if (finalized.items.length > 0) {
           groups.push({
@@ -651,7 +843,7 @@ class HaClient {
         for (let s = 0; s < view.sections.length; s += 1) {
           const sec = view.sections[s];
           const secList = [];
-          extractCardItemsFromNode(sec, secList, new Map());
+          extractCardItemsFromNode(sec, secList, new Map(), filterCtx);
           const finalized = finalizeItems(secList);
           if (finalized.items.length === 0) continue;
           const heading = extractSectionHeading(sec);
@@ -671,7 +863,7 @@ class HaClient {
       // Legacy view.cards (masonry / panel views)
       if (Array.isArray(view.cards) && view.cards.length > 0) {
         const cardList = [];
-        extractCardItemsFromNode(view.cards, cardList, new Map());
+        extractCardItemsFromNode(view.cards, cardList, new Map(), filterCtx);
         const finalized = finalizeItems(cardList);
         if (finalized.items.length > 0) {
           groups.push({
@@ -711,8 +903,12 @@ class HaClient {
       });
     }
 
+    // Match normal HA dashboard view: omit extra Räume / Kategorien tabs when respectUserVisibility is active
+    // and the user already has at least 1 visible Lovelace tab.
+    const includeAutoTabs = !filterCtx || tabs.length === 0;
+
     // 2. Areas (Räume) tab from HA Area / Entity / Device registries (excluding diagnostic/config)
-    if (areas.length > 0 && entityReg.length > 0) {
+    if (includeAutoTabs && areas.length > 0 && entityReg.length > 0) {
       const deviceAreaMap = new Map();
       for (let i = 0; i < deviceReg.length; i += 1) {
         const dev = deviceReg[i];
@@ -786,17 +982,19 @@ class HaClient {
 
     // 3. Categories (Kategorien) tab grouped by domain (excluding diagnostic/config)
     const domainBuckets = new Map();
-    for (let i = 0; i < states.length; i += 1) {
-      const st = states[i];
-      if (!st || !st.entity_id) continue;
-      const reg = regMap.get(st.entity_id);
-      if (reg && (reg.disabled_by || reg.hidden_by)) continue;
-      if (reg && (reg.entity_category === 'diagnostic' || reg.entity_category === 'config')) continue;
-      const domain = getDomain(st.entity_id);
-      if (!INTERESTING_DOMAINS.has(domain)) continue;
-      if (domain === 'sensor' && shouldSkipSensor(st)) continue;
-      if (!domainBuckets.has(domain)) domainBuckets.set(domain, []);
-      domainBuckets.get(domain).push(st.entity_id);
+    if (includeAutoTabs) {
+      for (let i = 0; i < states.length; i += 1) {
+        const st = states[i];
+        if (!st || !st.entity_id) continue;
+        const reg = regMap.get(st.entity_id);
+        if (reg && (reg.disabled_by || reg.hidden_by)) continue;
+        if (reg && (reg.entity_category === 'diagnostic' || reg.entity_category === 'config')) continue;
+        const domain = getDomain(st.entity_id);
+        if (!INTERESTING_DOMAINS.has(domain)) continue;
+        if (domain === 'sensor' && shouldSkipSensor(st)) continue;
+        if (!domainBuckets.has(domain)) domainBuckets.set(domain, []);
+        domainBuckets.get(domain).push(st.entity_id);
+      }
     }
 
     const domainGroups = [];
@@ -857,7 +1055,10 @@ class HaClient {
     const resolved = this.resolveIconsForStates(states, metadata, Array.from(iconSet));
 
     return {
-      dashboards: this.buildDashboardList(metadata, configuredDashboards),
+      dashboards: this.buildDashboardList(metadata, configuredDashboards, {
+        respectUserVisibility,
+        user,
+      }),
       tabs,
       entityIcons: resolved.entityIcons,
       icons: resolved.icons,
@@ -870,4 +1071,7 @@ module.exports = {
   HaClient,
   extractEntitiesFromNode,
   extractCardItemsFromNode,
+  isViewVisibleForUser,
+  isConditionMet,
+  isVisibilityArrayMet,
 };

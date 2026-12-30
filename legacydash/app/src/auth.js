@@ -108,6 +108,7 @@ function createPinAuth(config) {
   }
 
   return {
+    isIngress,
     isAuthenticated,
     requirePin,
     verifyPinHandler,

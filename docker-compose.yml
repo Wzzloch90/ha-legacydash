@@ -12,6 +12,7 @@ services:
       - HA_URL=${HA_URL:-http://homeassistant.local:8123}
       - HA_TOKEN=${HA_TOKEN:-}
       - DEFAULT_MODE=${DEFAULT_MODE:-legacy}
+      - RESPECT_USER_VISIBILITY=${RESPECT_USER_VISIBILITY:-true}
       - ENABLE_REMOTE_BROWSER=${ENABLE_REMOTE_BROWSER:-false}
       - DEFAULT_DASHBOARD=${DEFAULT_DASHBOARD:-/home}
       - REMOTE_FPS=${REMOTE_FPS:-2}

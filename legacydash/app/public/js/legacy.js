@@ -648,9 +648,13 @@
   LegacyController.prototype.refreshStates = function () {
     var self = this;
     if (!self.active) return;
-    LD.xhrGet('api/legacy/state', function (err, data) {
+    LD.xhrGet('api/legacy/state', function (err, data, status) {
       if (!self.active) return;
       if (err) {
+        if (status === 401 && data && data.loginRequired && self.opts.onLoginRequired) {
+          self.opts.onLoginRequired();
+          return;
+        }
         self._setConnStatus('err', 'Offline');
         self._setBanner('Verbindung zu Home Assistant unterbrochen: ' + err.message);
         return;
@@ -680,9 +684,13 @@
     var self = this;
     self._setConnStatus('warn', 'Lade...');
     var qs = forceRefresh ? 'api/legacy/dashboards?refresh=1' : 'api/legacy/dashboards';
-    LD.xhrGet(qs, function (err, data) {
+    LD.xhrGet(qs, function (err, data, status) {
       if (!self.active) return;
       if (err) {
+        if (status === 401 && data && data.loginRequired && self.opts.onLoginRequired) {
+          self.opts.onLoginRequired();
+          return;
+        }
         self._setConnStatus('err', 'Fehler');
         self._setBanner('Dashboards konnten nicht geladen werden: ' + err.message);
         return;

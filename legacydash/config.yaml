@@ -1,5 +1,5 @@
 name: "LegacyDash — Wallboard for Old Tablets"
-version: "1.1.0"
+version: "1.2.0"
 slug: "legacydash"
 description: "Hybrid remote-browser and ultra-lightweight ES5 dashboard viewer for older iPads (iOS 9-12) and Android tablets (4.4-7)."
 arch:
@@ -22,6 +22,7 @@ options:
   ha_token: ""
   default_mode: "legacy"
   default_dashboard: "/home"
+  respect_user_visibility: true
   enable_remote_browser: false
   remote_fps: 2
   remote_quality: 78
@@ -39,6 +40,7 @@ schema:
   ha_token: password?
   default_mode: list(remote|legacy)
   default_dashboard: str
+  respect_user_visibility: bool
   enable_remote_browser: bool
   remote_fps: int(1,10)
   remote_quality: int(30,95)

@@ -6,6 +6,7 @@ const { loadConfig } = require('./config');
 const { createPinAuth } = require('./auth');
 const { HaClient } = require('./haClient');
 const { RemoteBrowserManager } = require('./remoteBrowser');
+const { UserSessionManager } = require('./userSession');
 
 function createApp(options = {}) {
   const config = options.config || loadConfig(options.configOverrides);
@@ -13,7 +14,93 @@ function createApp(options = {}) {
   const remoteBrowser =
     options.remoteBrowser ||
     new RemoteBrowserManager(config, options.browserOptions || {});
+  const userSessions =
+    options.userSessions ||
+    new UserSessionManager(config, haClient, options.sessionOptions || {});
   const pinAuth = createPinAuth(config);
+
+  async function resolveRequestUser(req) {
+    // 1. Trusted HA Ingress header ONLY (never trust X-Remote-User-Id from untrusted IPs!)
+    if (pinAuth.isIngress(req) && req.headers['x-remote-user-id']) {
+      const headerId = String(req.headers['x-remote-user-id']).trim();
+      if (headerId) {
+        const meta = await haClient.fetchMetadata(false).catch(() => null);
+        const resolved = haClient.resolveUserById(headerId, meta);
+        const displayName =
+          (req.headers['x-remote-user-display-name'] && String(req.headers['x-remote-user-display-name']).trim()) ||
+          (resolved && resolved.name) ||
+          (req.headers['x-remote-user-name'] && String(req.headers['x-remote-user-name']).trim()) ||
+          headerId;
+        return {
+          id: headerId,
+          name: displayName,
+          is_admin: Boolean(resolved && resolved.is_admin),
+          source: 'ingress',
+        };
+      }
+    }
+
+    // 2. Direct port 8099 encrypted HA login session cookie
+    const existingSession = userSessions.getSessionFromReq(req);
+    if (existingSession) {
+      const activeSession = await userSessions.refreshIfNeeded(existingSession);
+      if (activeSession && activeSession.user && activeSession.user.id) {
+        return {
+          id: activeSession.user.id,
+          name: activeSession.user.name,
+          is_admin: Boolean(activeSession.user.is_admin),
+          source: 'login',
+          accessToken: activeSession.accessToken,
+        };
+      }
+    }
+
+    // 3. Configured manual ha_token user fallback
+    if (config.haToken) {
+      const meta = await haClient.fetchMetadata(false).catch(() => null);
+      if (meta && meta.tokenUser && meta.tokenUser.id) {
+        return {
+          id: String(meta.tokenUser.id),
+          name: String(meta.tokenUser.name || meta.tokenUser.id),
+          is_admin: Boolean(meta.tokenUser.is_admin || meta.tokenUser.is_owner),
+          source: 'token',
+        };
+      }
+    }
+
+    return null;
+  }
+
+  function toPublicUser(user) {
+    if (!user) return null;
+    return {
+      id: user.id,
+      name: user.name,
+      isAdmin: Boolean(user.is_admin),
+      canLogout: user.source === 'login',
+    };
+  }
+
+  async function requireUserIfNeeded(req, res, next) {
+    if (!config.respectUserVisibility) {
+      req.haUser = null;
+      return next();
+    }
+    try {
+      const user = await resolveRequestUser(req);
+      if (!user) {
+        return res.status(401).json({
+          error: 'Anmeldung bei Home Assistant erforderlich',
+          loginRequired: true,
+        });
+      }
+      req.haUser = user;
+      return next();
+    } catch (err) {
+      console.warn('[server] resolveRequestUser error:', err.message);
+      return res.status(502).json({ error: 'Benutzerprüfung fehlgeschlagen.' });
+    }
+  }
 
   const app = express();
   app.disable('x-powered-by');
@@ -63,7 +150,7 @@ function createApp(options = {}) {
   });
 
   // Public bootstrap config (never exposes secrets/tokens or internal layout before PIN)
-  app.get('/api/config', (req, res) => {
+  app.get('/api/config', async (req, res) => {
     const authed = pinAuth.isAuthenticated(req);
     if (!authed) {
       return res.json({
@@ -71,6 +158,11 @@ function createApp(options = {}) {
         pinEnabled: true,
       });
     }
+    let user = null;
+    if (config.respectUserVisibility) {
+      user = await resolveRequestUser(req).catch(() => null);
+    }
+    const loginRequired = Boolean(config.respectUserVisibility && !user);
     return res.json({
       defaultMode: config.defaultMode,
       defaultDashboard: config.defaultDashboard,
@@ -78,15 +170,57 @@ function createApp(options = {}) {
       remoteFps: config.remoteFps,
       remoteHideSidebar: config.remoteHideSidebar,
       legacyRefreshSeconds: config.legacyRefreshSeconds,
+      respectUserVisibility: Boolean(config.respectUserVisibility),
+      loginRequired,
+      user: toPublicUser(user),
       pinRequired: false,
       pinEnabled: Boolean(config.kioskPin),
-      dashboards: config.dashboards,
+      dashboards: loginRequired ? [] : config.dashboards,
       hasHaToken: Boolean(config.haToken || config.supervisorToken),
     });
   });
 
   // Optional PIN authentication endpoint
   app.post('/api/pin', pinAuth.verifyPinHandler);
+
+  // --- Home Assistant User Login / Logout (for direct port 8099 tablets) ---
+  app.post('/api/auth/login', pinAuth.requirePin, async (req, res) => {
+    const ip = req.ip || (req.socket && req.socket.remoteAddress) || 'unknown';
+    if (!userSessions.checkLoginRateLimit(ip)) {
+      return res.status(429).json({ error: 'Zu viele Anmeldeversuche. Bitte kurz warten.' });
+    }
+    const body = req.body || {};
+    const username = typeof body.username === 'string' ? body.username.trim() : '';
+    const password = typeof body.password === 'string' ? body.password : '';
+    if (!username || !password) {
+      return res.status(400).json({ error: 'Bitte Benutzername und Passwort eingeben.' });
+    }
+    try {
+      const session = await userSessions.loginWithHa(username, password);
+      userSessions.clearLoginRateLimit(ip);
+      userSessions.setCookieHeader(res, session.id);
+      return res.json({
+        ok: true,
+        user: {
+          id: session.user.id,
+          name: session.user.name,
+          isAdmin: Boolean(session.user.is_admin),
+          canLogout: true,
+        },
+      });
+    } catch (err) {
+      if (err.statusCode === 401) {
+        return res.status(401).json({ error: 'Benutzername oder Passwort falsch.' });
+      }
+      console.warn('[server] /api/auth/login error:', err.message);
+      return res.status(502).json({ error: 'Anmeldung bei Home Assistant fehlgeschlagen.' });
+    }
+  });
+
+  app.post('/api/auth/logout', pinAuth.requirePin, (req, res) => {
+    userSessions.destroySession(req, res);
+    res.json({ ok: true });
+  });
 
   // Guard all remote browser endpoints when Chromium / Remote mode is disabled
   function requireRemoteEnabled(req, res, next) {
@@ -98,7 +232,7 @@ function createApp(options = {}) {
   }
 
   // --- Remote Browser API ---
-  app.post('/api/remote/session', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
+  app.post('/api/remote/session', pinAuth.requirePin, requireUserIfNeeded, requireRemoteEnabled, async (req, res) => {
     try {
       const body = req.body || {};
       const session = await remoteBrowser.createSession({
@@ -117,7 +251,7 @@ function createApp(options = {}) {
     }
   });
 
-  app.get('/api/remote/meta', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
+  app.get('/api/remote/meta', pinAuth.requirePin, requireUserIfNeeded, requireRemoteEnabled, async (req, res) => {
     const sid = String(req.query.sid || '');
     const last = req.query.last;
     const timeout = req.query.timeout !== undefined ? Number(req.query.timeout) : 4000;
@@ -129,7 +263,7 @@ function createApp(options = {}) {
     return res.json(meta);
   });
 
-  app.get('/api/remote/frame', pinAuth.requirePin, requireRemoteEnabled, (req, res) => {
+  app.get('/api/remote/frame', pinAuth.requirePin, requireUserIfNeeded, requireRemoteEnabled, (req, res) => {
     const sid = String(req.query.sid || '');
     const frame = remoteBrowser.getFrame(sid);
     if (!frame) return res.status(404).json({ error: 'Frame not available' });
@@ -139,7 +273,7 @@ function createApp(options = {}) {
     return res.send(frame.buffer);
   });
 
-  app.post('/api/remote/input', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
+  app.post('/api/remote/input', pinAuth.requirePin, requireUserIfNeeded, requireRemoteEnabled, async (req, res) => {
     const body = req.body || {};
     const sid = String(body.sid || '');
     try {
@@ -152,21 +286,26 @@ function createApp(options = {}) {
     }
   });
 
-  app.delete('/api/remote/session', pinAuth.requirePin, requireRemoteEnabled, async (req, res) => {
+  app.delete('/api/remote/session', pinAuth.requirePin, requireUserIfNeeded, requireRemoteEnabled, async (req, res) => {
     const sid = String((req.query && req.query.sid) || (req.body && req.body.sid) || '');
     const closed = await remoteBrowser.closeSession(sid);
     res.json({ ok: closed });
   });
 
   // --- Legacy ES5 Dashboard API ---
-  app.get('/api/legacy/dashboards', pinAuth.requirePin, async (req, res) => {
+  app.get('/api/legacy/dashboards', pinAuth.requirePin, requireUserIfNeeded, async (req, res) => {
     try {
       const force = req.query.refresh === '1';
+      const userToken = req.haUser && req.haUser.accessToken ? req.haUser.accessToken : null;
       const [states, metadata] = await Promise.all([
-        haClient.getStates(),
+        haClient.getStates(userToken),
         haClient.fetchMetadata(force),
       ]);
-      const model = haClient.buildLegacyModel(states, metadata, config.dashboards);
+      const model = haClient.buildLegacyModel(states, metadata, config.dashboards, {
+        user: req.haUser,
+        respectUserVisibility: config.respectUserVisibility,
+      });
+      model.user = toPublicUser(req.haUser);
       res.json(model);
     } catch (err) {
       console.warn('[server] /api/legacy/dashboards error:', err.message);
@@ -176,9 +315,10 @@ function createApp(options = {}) {
     }
   });
 
-  app.get('/api/legacy/state', pinAuth.requirePin, async (req, res) => {
+  app.get('/api/legacy/state', pinAuth.requirePin, requireUserIfNeeded, async (req, res) => {
     try {
-      const states = await haClient.getStates();
+      const userToken = req.haUser && req.haUser.accessToken ? req.haUser.accessToken : null;
+      const states = await haClient.getStates(userToken);
       const resolved = haClient.resolveIconsForStates(states, haClient.metadataCache, null);
       res.json({
         states,
@@ -194,10 +334,11 @@ function createApp(options = {}) {
     }
   });
 
-  app.post('/api/legacy/service', pinAuth.requirePin, async (req, res) => {
+  app.post('/api/legacy/service', pinAuth.requirePin, requireUserIfNeeded, async (req, res) => {
     const body = req.body || {};
     try {
-      const result = await haClient.callService(body.domain, body.service, body.data || {});
+      const userToken = req.haUser && req.haUser.accessToken ? req.haUser.accessToken : null;
+      const result = await haClient.callService(body.domain, body.service, body.data || {}, userToken);
       res.json({ ok: true, result });
     } catch (err) {
       if (err.statusCode === 400) {
@@ -208,9 +349,10 @@ function createApp(options = {}) {
     }
   });
 
-  app.get('/api/legacy/camera/:entityId', pinAuth.requirePin, async (req, res) => {
+  app.get('/api/legacy/camera/:entityId', pinAuth.requirePin, requireUserIfNeeded, async (req, res) => {
     try {
-      const snap = await haClient.getCameraSnapshot(req.params.entityId);
+      const userToken = req.haUser && req.haUser.accessToken ? req.haUser.accessToken : null;
+      const snap = await haClient.getCameraSnapshot(req.params.entityId, userToken);
       res.setHeader('Content-Type', snap.contentType);
       res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate');
       res.send(snap.buffer);
@@ -223,7 +365,7 @@ function createApp(options = {}) {
     }
   });
 
-  return { app, config, haClient, remoteBrowser };
+  return { app, config, haClient, remoteBrowser, userSessions };
 }
 
 function startServer() {

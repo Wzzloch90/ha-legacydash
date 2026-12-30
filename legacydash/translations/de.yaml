@@ -11,6 +11,9 @@ configuration:
   default_dashboard:
     name: Standard-Dashboard-Pfad
     description: "Relativer Pfad, der beim Start geöffnet wird (z. B. /home oder /lovelace/0)."
+  respect_user_visibility:
+    name: Benutzer-Sichtbarkeit wie in Home Assistant übernehmen
+    description: "Standardmäßig aktiv: Jeder eingeloggte Benutzer sieht genau die Dashboards, Ansichten, Sektionen und Karten wie in der normalen Home Assistant Oberfläche. In Ingress erfolgt die Erkennung automatisch; über Port 8099 erscheint ein einfaches ES5-Login."
   enable_remote_browser:
     name: 1:1 Remote-Browser aktivieren (Chromium)
     description: "Standardmäßig AUS, um RAM zu sparen (~30 MB statt ~300+ MB). Nur aktivieren, wenn du 1:1 Original-Dashboards inkl. Custom Cards streamen möchtest."

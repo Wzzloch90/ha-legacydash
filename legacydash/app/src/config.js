@@ -13,6 +13,7 @@ const DEFAULTS = {
   supervisorToken: '',
   defaultMode: 'legacy',
   defaultDashboard: '/home',
+  respectUserVisibility: true,
   enableRemoteBrowser: false,
   remoteFps: 2,
   remoteQuality: 78,
@@ -141,6 +142,15 @@ function loadConfig(overrides = {}) {
     haApiUrl = normalizeBaseUrl(overrides.haApiUrl);
   }
 
+  const respectUserVisibility = parseBool(
+    pick(
+      'respectUserVisibility',
+      'RESPECT_USER_VISIBILITY',
+      'respect_user_visibility',
+      DEFAULTS.respectUserVisibility
+    ),
+    DEFAULTS.respectUserVisibility
+  );
   const enableRemoteBrowser = parseBool(
     pick('enableRemoteBrowser', 'ENABLE_REMOTE_BROWSER', 'enable_remote_browser', DEFAULTS.enableRemoteBrowser),
     DEFAULTS.enableRemoteBrowser
@@ -182,6 +192,7 @@ function loadConfig(overrides = {}) {
     supervisorToken,
     defaultMode,
     defaultDashboard,
+    respectUserVisibility,
     enableRemoteBrowser,
     remoteFps: parseNum(pick('remoteFps', 'REMOTE_FPS', 'remote_fps', DEFAULTS.remoteFps), DEFAULTS.remoteFps, 1, 10, true),
     remoteQuality: parseNum(pick('remoteQuality', 'REMOTE_QUALITY', 'remote_quality', DEFAULTS.remoteQuality), DEFAULTS.remoteQuality, 30, 95, true),

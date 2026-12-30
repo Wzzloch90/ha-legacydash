@@ -28,6 +28,21 @@
     </div>
   </div>
 
+  <!-- Home Assistant User Login Overlay (direct port 8099) -->
+  <div id="login-overlay" class="overlay hidden">
+    <div class="pin-card login-card">
+      <div class="pin-logo">&#128100;</div>
+      <h1 class="pin-title">Home Assistant</h1>
+      <p class="pin-subtitle">Melde dich mit deinem Home-Assistant-Benutzer an, um genau deine Dashboards zu sehen.</p>
+      <form id="login-form" action="javascript:void(0)">
+        <input id="login-username" class="text-input" type="text" autocomplete="username" placeholder="Benutzername">
+        <input id="login-password" class="text-input" type="password" autocomplete="current-password" placeholder="Passwort">
+        <button id="login-submit" class="btn btn-primary btn-block" type="submit">Anmelden</button>
+      </form>
+      <div id="login-error" class="pin-error hidden"></div>
+    </div>
+  </div>
+
   <!-- Floating Toolbar Toggle Chip -->
   <button id="toolbar-fab" class="toolbar-fab" type="button" title="Steuerleiste anzeigen/ausblenden">&#9776;</button>
 
@@ -74,10 +89,12 @@
         <div id="legacy-date" class="legacy-date">&nbsp;</div>
       </div>
       <div class="legacy-header-right">
+        <span id="legacy-user-badge" class="user-pill hidden"></span>
         <span id="legacy-summary" class="summary-pill hidden"></span>
         <span id="legacy-conn-badge" class="conn-badge conn-ok">Verbunden</span>
         <button id="legacy-reload-btn" class="hdr-icon-btn" type="button" title="Neu laden">&#8635;</button>
         <button id="legacy-theme-btn" class="hdr-icon-btn" type="button" title="Hell / Dunkel">&#9788;</button>
+        <button id="legacy-logout-btn" class="hdr-icon-btn hidden" type="button" title="Abmelden">&#9099;</button>
       </div>
     </div>
     <div id="legacy-tabs" class="legacy-tabs"></div>

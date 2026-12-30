@@ -11,6 +11,7 @@ LegacyDash bringt moderne Home Assistant Dashboards zurück auf ältere iPads (i
 
 - **`ha_url`**: Interne URL deiner Instanz (im HA-Add-on standardmäßig `http://homeassistant:8123`).
 - **`ha_token`**: Optionales Langlebiges Zugriffstoken (Home Assistant Profil -> Sicherheit -> Langlebige Zugriffstoken). Im Legacy-Modus als HA-Add-on geht es automatisch über das Supervisor-Token; im Remote-Modus sorgt `ha_token` für Auto-Login im Headless-Browser.
+- **`respect_user_visibility`**: Standardmäßig `true`. Jeder eingeloggte Benutzer sieht genau die Dashboards, Views, Sektionen und Karten, die für ihn in der normalen Home-Assistant-Ansicht/App sichtbar sind. In Ingress wird der Benutzer automatisch erkannt; auf Port `8099` erfolgt einmalig ein einfaches ES5-Login mit deinem Home-Assistant-Konto (Sitzung wird verschlüsselt serverseitig gespeichert).
 - **`enable_remote_browser`**: Standardmäßig `false` (spart ~300+ MB RAM, `puppeteer-core` wird nicht geladen). Auf `true` setzen, um den 1:1 Remote-Modus zu nutzen.
 - **`default_mode`**: `legacy` (Standard) oder `remote` (wirkt nur bei `enable_remote_browser: true`).
 - **`default_dashboard`**: Z. B. `/home` oder `/my-dashboard`.
